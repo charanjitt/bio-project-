@@ -1,11 +1,22 @@
+# Python & virtual environments
 .venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
-data/
+*.log
+
+# Secrets & environment config (NEVER commit real keys)
+.env
+
+# Runtime database, uploads, and encrypted private files
+data/*.db
+data/*.db-*
+private_storage/
+
+# Trained CNN model checkpoints (large binary files)
 models/*.keras
-frontend/node_modules/
-frontend/dist/
+models/*.h5
+
+# OS & editor artifacts
 .DS_Store
 .vscode/
-*.log

@@ -1,20 +1,2141 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#050609" />
-    <title>VitaScan AI — Screen Visible Vitamin Signals</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VitaScan 3D — AI Vitamin Deficiency Screening Aid</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans + Noto Sans (English, Kannada, Devanagari, Telugu) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Noto Sans', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Noto Sans', 'sans-serif'],
+          },
+          colors: {
+            clinic: {
+              teal: '#0f766e',
+              tealDark: '#115e59',
+              sky: '#0ea5e9',
+              mint: '#10b981',
+              amber: '#b45309',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-family: 'Noto Sans', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Telugu', system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      background: #e9f6f4;
+      color: #102a27;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Animated Calm Clinical Teal / Sky / Mint Gradient Fallback */
+    .fallback-gradient-bg {
+      background: linear-gradient(125deg, #dff6f2 0%, #f4fbfa 35%, #e6f3ff 68%, #d7f3ea 100%);
+      background-size: 300% 300%;
+      animation: clinicalShift 14s ease infinite;
+    }
+    @keyframes clinicalShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .ambient-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(80px);
+      opacity: 0.42;
+      pointer-events: none;
+      animation: floatOrb 10s ease-in-out infinite alternate;
+    }
+    @keyframes floatOrb {
+      from { transform: translate(0, 0) scale(1); }
+      to { transform: translate(36px, -28px) scale(1.08); }
+    }
+
+    .perspective-stage { perspective: 1400px; }
+    .preserve-3d { transform-style: preserve-3d; }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 20px 45px -15px rgba(15, 118, 110, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.3s ease;
+      will-change: transform;
+    }
+    .glass-card:hover {
+      border-color: rgba(20, 184, 166, 0.75);
+      box-shadow: 0 28px 55px -12px rgba(15, 118, 110, 0.24), 0 0 24px rgba(20, 184, 166, 0.28);
+    }
+
+    .pop-z-sm { transform: translateZ(18px); }
+    .pop-z-md { transform: translateZ(34px); }
+    .pop-z-lg { transform: translateZ(50px); }
+
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 12px 32px -10px rgba(16, 42, 39, 0.1);
+    }
+
+    /* Minimum 48px touch targets for mobile / rural health workers */
+    .touch-target {
+      min-height: 48px;
+      font-size: 16px;
+    }
+
+    .btn-teal {
+      background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+      color: #ffffff;
+      box-shadow: 0 10px 25px -5px rgba(15, 118, 110, 0.45);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+    }
+    .btn-teal:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 32px -6px rgba(15, 118, 110, 0.55);
+    }
+
+    .btn-amber {
+      background: #fef3c7;
+      color: #78350f;
+      border: 2px solid #b45309;
+    }
+
+    .hero-3d-text {
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.9), 0 8px 24px rgba(16, 42, 39, 0.12);
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); }
+      25% { transform: scale(1.12); }
+      50% { transform: scale(1); }
+    }
+    .animate-pulse-soft { animation: gentlePulse 2s ease-in-out infinite; }
+
+    @keyframes gentleFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .animate-float { animation: gentleFloat 4.5s ease-in-out infinite; }
+
+    input[type="range"].clinic-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(15, 118, 110, 0.2);
+      outline: none;
+    }
+    input[type="range"].clinic-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #0f766e;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      background: rgba(16, 42, 39, 0.42);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body class="relative">
+
+  <!-- LAYER 1: ANIMATED CALM CLINICAL GRADIENT FALLBACK -->
+  <div id="fallback-bg" class="fixed inset-0 z-0 fallback-gradient-bg overflow-hidden">
+    <div class="ambient-orb w-96 h-96 bg-teal-200 top-[-60px] left-[-60px]"></div>
+    <div class="ambient-orb w-[28rem] h-[28rem] bg-sky-200 bottom-[-80px] right-[-60px]" style="animation-delay: -3s;"></div>
+    <div class="ambient-orb w-80 h-80 bg-emerald-200 top-[35%] left-[45%]" style="animation-delay: -6s;"></div>
+  </div>
+
+  <!-- LAYER 2: OPTIONAL LOOPING VIDEO -->
+  <video
+    id="bg-video"
+    src="video_1.mp4"
+    autoplay muted loop playsinline
+    class="fixed inset-0 z-[1] w-full h-full object-cover opacity-0 transition-opacity duration-700"
+    style="filter: blur(0px);"
+  ></video>
+
+  <!-- LAYER 3: READABILITY SCRIM -->
+  <div
+    id="video-scrim"
+    class="fixed inset-0 z-[2] pointer-events-none transition-colors duration-300"
+    style="background: linear-gradient(180deg, rgba(244, 250, 249, 0.55) 0%, rgba(255, 255, 255, 0.35) 50%, rgba(230, 244, 241, 0.62) 100%);"
+  ></div>
+
+  <!-- LAYER 4: THREE.JS 3D MEDICAL CROSSES & WELLNESS WAVE -->
+  <canvas id="three-canvas" class="fixed inset-0 z-[3] w-full h-full pointer-events-none"></canvas>
+
+  <!-- MAIN FOREGROUND -->
+  <div class="relative z-10 min-h-screen flex flex-col justify-between">
+
+    <!-- ===== FLOATING GLASS NAVBAR WITH FIRST-SCREEN LANGUAGE SELECTOR ===== -->
+    <header class="w-full px-3 sm:px-8 pt-4 sm:pt-6">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+
+        <nav class="glass-nav rounded-3xl sm:rounded-full px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 flex-1 min-w-[300px]">
+          <a href="#" class="flex items-center gap-2.5 group">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-500 flex items-center justify-center shadow-lg shadow-teal-700/25">
+              <svg class="w-5 h-5 text-white animate-pulse-soft" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m6-6H6" />
+              </svg>
+            </div>
+            <div>
+              <div class="font-display font-extrabold text-base sm:text-lg tracking-tight text-slate-900 leading-tight">
+                VitaScan <span class="text-teal-700">3D</span>
+              </div>
+              <div class="text-[11px] font-semibold text-slate-600">Public Health • Screening Aid</div>
+            </div>
+          </a>
+
+          <div class="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-700">
+            <a href="#workflow" class="hover:text-teal-700 transition-colors">How It Works</a>
+            <a href="#workspace-section" class="hover:text-teal-700 transition-colors">Screening Portal</a>
+            <a href="#pulse-section" class="hover:text-teal-700 transition-colors">Clinic Readiness</a>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- First-screen Language Selector -->
+            <label for="lang-select" class="sr-only">Language</label>
+            <select
+              id="lang-select"
+              class="touch-target rounded-full bg-white border border-teal-200 px-3 text-sm font-semibold text-slate-800 focus:outline-none focus:border-teal-700 cursor-pointer"
+            >
+              <option value="en">🌐 English</option>
+              <option value="kn">🌐 ಕನ್ನಡ</option>
+              <option value="hi">🌐 हिन्दी</option>
+              <option value="te">🌐 తెలుగు</option>
+            </select>
+
+            <button
+              id="nav-auth-btn"
+              onclick="openAuthModal()"
+              class="touch-target btn-teal text-sm font-bold px-5 rounded-full flex items-center gap-2 cursor-pointer whitespace-nowrap"
+            >
+              <span id="nav-auth-label">🔑 Sign In / Register</span>
+            </button>
+
+            <button
+              id="nav-logout-btn"
+              onclick="logoutUser()"
+              class="hidden touch-target rounded-full bg-white border-2 border-teal-700 text-teal-800 text-sm font-bold px-4 cursor-pointer"
+            >
+              🚪 Sign Out
+            </button>
+          </div>
+        </nav>
+
+        <label
+          for="video-file-input"
+          class="hidden sm:flex glass-nav rounded-full px-4 py-2.5 text-xs font-bold text-slate-700 hover:text-teal-700 items-center gap-2 cursor-pointer transition-all shadow-sm whitespace-nowrap"
+          title="Load optional background video"
+        >
+          <span>🎥</span>
+          <span id="load-video-label">Load Video</span>
+          <input id="video-file-input" type="file" accept="video/*" class="hidden" />
+        </label>
+      </div>
+    </header>
+
+    <!-- ===== HERO + 3D WORKFLOW CARDS + INTERACTIVE CLINICAL WORKSPACE ===== -->
+    <main class="max-w-7xl mx-auto w-full px-3 sm:px-8 pt-8 sm:pt-12 pb-24">
+
+      <!-- 3D Hero Stage -->
+      <section class="perspective-stage text-center max-w-4xl mx-auto mb-10 sm:mb-14">
+        <div id="hero-parallax-box" class="preserve-3d transition-transform duration-150 ease-out">
+          <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 backdrop-blur-md border border-teal-100 shadow-md mb-5 animate-float pop-z-md">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-ping"></span>
+            <span id="hero-pill-text" class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-teal-900">
+              AI-Based Vitamin Deficiency Screening • For Everyone
+            </span>
+          </div>
+
+          <h1 id="hero-headline" class="font-display font-extrabold text-3xl sm:text-5xl lg:text-6xl tracking-tight text-slate-900 leading-[1.08] mb-4 hero-3d-text pop-z-lg">
+            Early Screening.<br />
+            <span class="bg-gradient-to-r from-teal-700 via-emerald-600 to-sky-600 bg-clip-text text-transparent">
+              Everyday Health Care.
+            </span>
+          </h1>
+
+          <p id="hero-subtitle" class="text-base sm:text-lg text-slate-800 font-medium max-w-2xl mx-auto mb-5 leading-relaxed bg-white/75 backdrop-blur-md rounded-2xl px-5 py-3 border border-white shadow-sm pop-z-sm">
+            Upload a clear photo of the lower inner eyelid (conjunctiva). MobileNetV2 screening + Grad-CAM explainability in English, ಕನ್ನಡ, हिन्दी, and తెలుగు.
+          </p>
+
+          <!-- Mandatory Non-Diagnostic Screening Disclaimer -->
+          <div class="max-w-2xl mx-auto mb-7 rounded-2xl bg-amber-50 border-2 border-amber-700 px-4 py-3 text-amber-950 font-semibold text-sm sm:text-base text-left flex items-start gap-3 shadow-sm pop-z-sm">
+            <span class="text-xl shrink-0">⚠️</span>
+            <span id="global-disclaimer">This is a screening aid only, not a medical diagnosis. Please confirm with a blood test and consult a doctor.</span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3 pop-z-md">
+            <button
+              onclick="handleHeroStart()"
+              class="touch-target btn-teal font-bold px-7 rounded-full text-base flex items-center gap-2 cursor-pointer"
+            >
+              <span>📷 Start Screening / Sign In</span>
+            </button>
+            <a
+              href="#workflow"
+              class="touch-target glass-nav text-slate-900 hover:text-teal-800 font-bold px-7 rounded-full text-base flex items-center gap-2"
+            >
+              <span>🩺 How It Works</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== THREE FLOATING 3D TILT CARDS (ADAPTED TO PROJECT PIPELINE) ===== -->
+      <section id="workflow" class="perspective-stage grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <article class="tilt-card glass-card rounded-3xl p-6 preserve-3d group" data-tilt-max="12">
+          <div class="pop-z-md">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-700 to-teal-500 text-white flex items-center justify-center shadow-lg mb-4">
+              <span class="text-2xl">👁️</span>
+            </div>
+            <div class="inline-flex text-xs font-bold uppercase tracking-wider text-teal-800 bg-teal-50 px-3 py-1 rounded-full mb-2 border border-teal-200">
+              Step 01 • Eyelid First
+            </div>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mb-2">Clear Photo Capture</h3>
+            <p class="text-base text-slate-700 leading-relaxed">
+              Capture the lower inner eyelid in bright natural light. Built modularly so tongue, nails, and skin models plug in cleanly.
+            </p>
+          </div>
+        </article>
+
+        <article class="tilt-card glass-card rounded-3xl p-6 preserve-3d group" data-tilt-max="12">
+          <div class="pop-z-md">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-500 text-white flex items-center justify-center shadow-lg mb-4">
+              <span class="text-2xl">🔬</span>
+            </div>
+            <div class="inline-flex text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full mb-2 border border-emerald-200">
+              Step 02 • Quality & Grad-CAM
+            </div>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mb-2">MobileNetV2 + Grad-CAM</h3>
+            <p class="text-base text-slate-700 leading-relaxed">
+              OpenCV checks blur &amp; lighting before running MobileNetV2. Encrypted with Fernet outside the web root with Grad-CAM focus maps.
+            </p>
+          </div>
+        </article>
+
+        <article class="tilt-card glass-card rounded-3xl p-6 preserve-3d group" data-tilt-max="12">
+          <div class="pop-z-md">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-500 text-white flex items-center justify-center shadow-lg mb-4">
+              <span class="text-2xl">🩺</span>
+            </div>
+            <div class="inline-flex text-xs font-bold uppercase tracking-wider text-amber-900 bg-amber-50 px-3 py-1 rounded-full mb-2 border border-amber-200">
+              Step 03 • DPDP Privacy
+            </div>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mb-2">Doctor Review &amp; Retention</h3>
+            <p class="text-base text-slate-700 leading-relaxed">
+              Doctors see only assigned patients (6-month renewal). Closed cases auto-purge after 180 days with 30-day advance notice.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <!-- ===== MAIN INTERACTIVE ROLE WORKSPACE (PATIENT / DOCTOR / ADMIN / CHATBOT) ===== -->
+      <section id="workspace-section" class="glass-card rounded-3xl p-4 sm:p-8 mb-10">
+        <!-- Guest State -->
+        <div id="guest-workspace" class="text-center max-w-xl mx-auto py-4">
+          <h2 class="font-display font-extrabold text-2xl text-slate-900 mb-2">Patient, Doctor &amp; Admin Portal</h2>
+          <p class="text-base text-slate-700 mb-5">
+            Patients self-register using OTP and explicit consent. Doctors sign in with Verification Admin credentials.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-3 justify-center">
+            <button onclick="openAuthModal('login')" class="touch-target btn-teal font-bold px-6 rounded-2xl cursor-pointer">
+              🔑 Sign In
+            </button>
+            <button onclick="openAuthModal('signup')" class="touch-target bg-white border-2 border-teal-700 text-teal-900 font-bold px-6 rounded-2xl cursor-pointer">
+              📝 New Patient Signup (OTP)
+            </button>
+          </div>
+        </div>
+
+        <!-- Forced First-Login Password Change -->
+        <div id="force-pw-workspace" class="hidden max-w-md mx-auto">
+          <div class="rounded-2xl bg-amber-50 border-2 border-amber-700 p-4 text-amber-950 font-semibold mb-4">
+            🔑 First-time doctor login: please change your temporary password before viewing patients.
+          </div>
+          <form id="force-pw-form" class="flex flex-col gap-3">
+            <input id="fp-current" type="password" required placeholder="Temporary Password" class="touch-target w-full px-4 rounded-2xl bg-white border-2 border-teal-200" />
+            <input id="fp-new" type="password" required placeholder="New Strong Password (8+ chars, A-Z, a-z, 0-9)" class="touch-target w-full px-4 rounded-2xl bg-white border-2 border-teal-200" />
+            <button type="submit" class="touch-target btn-teal font-bold rounded-2xl cursor-pointer">Update Password</button>
+          </form>
+          <div id="fp-msg" class="mt-3 text-sm font-semibold"></div>
+        </div>
+
+        <!-- Authenticated Header Strip -->
+        <div id="authed-header" class="hidden flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-teal-100">
+          <div>
+            <div class="font-display font-extrabold text-xl text-slate-900" id="user-greeting">Welcome</div>
+            <div class="text-sm font-semibold text-teal-800" id="user-role-badge">Role</div>
+          </div>
+          <div id="role-quick-nav" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- PATIENT FLOW (Mobile-first, One Task Per Screen) -->
+        <div id="patient-workspace" class="hidden max-w-lg mx-auto">
+          <div id="pat-notice-banner" class="hidden rounded-2xl bg-amber-50 border-2 border-amber-700 p-4 text-amber-950 font-semibold mb-4"></div>
+
+          <!-- Step: Home -->
+          <div id="pat-screen-home" class="flex flex-col gap-3">
+            <h3 id="pat-home-heading" class="font-display font-extrabold text-xl text-slate-900 mb-1">What would you like to do?</h3>
+            <button onclick="showPatientScreen('guide')" class="touch-target btn-teal font-bold rounded-2xl px-5 text-left flex items-center justify-between cursor-pointer">
+              <span id="lbl-new-check">📷 New Check</span><span>→</span>
+            </button>
+            <button onclick="openPatientHistory()" class="touch-target bg-white border-2 border-teal-700 text-teal-900 font-bold rounded-2xl px-5 text-left flex items-center justify-between cursor-pointer">
+              <span id="lbl-my-results">📋 My Results</span><span>→</span>
+            </button>
+            <button onclick="openChatbotScreen()" class="touch-target bg-white border-2 border-teal-700 text-teal-900 font-bold rounded-2xl px-5 text-left flex items-center justify-between cursor-pointer">
+              <span id="lbl-help">💬 Help (Assistant)</span><span>→</span>
+            </button>
+            <button onclick="showPatientScreen('privacy')" class="touch-target bg-white border-2 border-teal-700 text-teal-900 font-bold rounded-2xl px-5 text-left flex items-center justify-between cursor-pointer">
+              <span id="lbl-privacy">🔒 Privacy &amp; Delete Data</span><span>→</span>
+            </button>
+          </div>
+
+          <!-- Step: Severe Symptom Safety Check + Illustrated Photo Guide -->
+          <div id="pat-screen-guide" class="hidden flex flex-col gap-4">
+            <h3 id="lbl-guide-heading" class="font-display font-extrabold text-xl text-slate-900">How to Take a Clear Eyelid Photo</h3>
+            <div class="rounded-2xl bg-teal-50 border-2 border-teal-700 p-4 text-slate-900 font-semibold">
+              <div id="lbl-symptom-q" class="mb-3">Are you having fainting, breathlessness, chest pain, or heavy bleeding?</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button onclick="setSymptomState(true)" class="touch-target btn-amber rounded-xl font-bold px-3 cursor-pointer" id="lbl-sym-yes">🚨 Yes, I have these</button>
+                <button onclick="setSymptomState(false)" class="touch-target bg-white border-2 border-emerald-700 text-emerald-900 rounded-xl font-bold px-3 cursor-pointer" id="lbl-sym-no">✅ No severe symptoms</button>
+              </div>
+            </div>
+
+            <div id="pat-urgent-box" class="hidden rounded-2xl bg-orange-100 border-2 border-orange-800 p-4 text-orange-950 font-bold">
+              🚨 <span id="lbl-sym-urgent">URGENT: Please see a doctor today or go to the nearest hospital / call 108 or 112 immediately.</span>
+            </div>
+
+            <div id="pat-guide-body" class="flex flex-col gap-3">
+              <div class="bg-white rounded-2xl border border-teal-200 p-3 text-center">
+                <svg viewBox="0 0 320 165" width="100%" style="max-width:300px; margin:auto;" role="img" aria-label="Lower eyelid photo guide">
+                  <rect x="4" y="4" width="312" height="157" rx="14" fill="#E6F4F1" stroke="#0F766E" stroke-width="2"/>
+                  <circle cx="40" cy="34" r="11" fill="#F59E0B"/>
+                  <text x="58" y="39" font-size="13" font-weight="700" fill="#102A27">1. Bright Daylight (No Flash)</text>
+                  <path d="M85,92 Q160,52 235,92 Q160,134 85,92 Z" fill="#FFFFFF" stroke="#102A27" stroke-width="3"/>
+                  <circle cx="160" cy="89" r="19" fill="#1F2937"/>
+                  <circle cx="166" cy="83" r="5" fill="#FFFFFF"/>
+                  <path d="M108,105 Q160,129 212,105 Q160,119 108,105 Z" fill="#F59E8B" stroke="#B45309" stroke-width="1.5"/>
+                  <path d="M160,129 L160,152" stroke="#0F766E" stroke-width="6" stroke-linecap="round"/>
+                  <text x="160" y="154" text-anchor="middle" font-size="12" font-weight="700" fill="#115E59">2. Pull lower eyelid gently &amp; hold steady</text>
+                </svg>
+              </div>
+              <p id="lbl-guide-steps" class="text-base text-slate-800">
+                1. Stand in bright natural daylight (turn off flash). 2. Wash hands and gently pull down the lower eyelid. 3. Hold the phone steady so the inner pink eyelid is clear.
+              </p>
+              <button onclick="showPatientScreen('capture')" class="touch-target btn-teal font-bold rounded-2xl px-5 cursor-pointer" id="lbl-guide-ready">
+                📷 Continue to Upload / Camera
+              </button>
+            </div>
+
+            <button onclick="showPatientScreen('home')" class="touch-target bg-white border-2 border-slate-300 text-slate-800 font-bold rounded-2xl px-5 cursor-pointer">
+              ⬅️ Back to Home
+            </button>
+          </div>
+
+          <!-- Step: Capture / Upload with Instant Blur & Lighting Check + Compressed Upload -->
+          <div id="pat-screen-capture" class="hidden flex flex-col gap-4">
+            <h3 id="lbl-capture-heading" class="font-display font-extrabold text-xl text-slate-900">Take or Upload Eyelid Photo</h3>
+            <label class="block text-sm font-bold text-slate-700">Body Part</label>
+            <select id="pat-body-part" class="touch-target w-full rounded-2xl bg-white border-2 border-teal-200 px-4">
+              <option value="eyelid">Eyelid / Conjunctiva (Primary)</option>
+              <option value="tongue">Tongue (Future / Separate Model)</option>
+              <option value="nails">Nails (Future / Separate Model)</option>
+              <option value="skin">Skin (Future / Separate Model)</option>
+            </select>
+
+            <div id="pat-demo-box" class="hidden rounded-2xl bg-amber-50 border-2 border-amber-700 p-3 text-sm text-amber-950 font-semibold">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="pat-demo-toggle" type="checkbox" checked class="w-5 h-5" />
+                <span>Use Synthetic Pipeline Demo Mode (DEMO ONLY, not real predictions)</span>
+              </label>
+            </div>
+
+            <label class="touch-target flex items-center justify-center gap-2 rounded-2xl bg-white border-2 border-dashed border-teal-600 p-4 font-bold text-teal-900 cursor-pointer hover:bg-teal-50">
+              <span>📷 Choose / Take Photo (JPG or PNG, max 5 MB)</span>
+              <input id="pat-file-input" type="file" accept="image/jpeg,image/png" capture="environment" class="hidden" />
+            </label>
+
+            <div id="pat-preview-box" class="hidden flex flex-col gap-3">
+              <img id="pat-preview-img" alt="Preview" class="w-full max-h-64 object-contain rounded-2xl border border-teal-200 bg-white" />
+              <div id="pat-quality-status" class="rounded-2xl p-3 font-semibold text-sm"></div>
+              <div id="pat-progress-wrap" class="hidden">
+                <div class="w-full bg-teal-100 rounded-full h-3 overflow-hidden">
+                  <div id="pat-progress-bar" class="bg-teal-700 h-3 transition-all duration-300" style="width: 10%"></div>
+                </div>
+                <div id="pat-progress-text" class="text-xs font-semibold text-teal-900 mt-1">Preparing upload...</div>
+              </div>
+              <button id="pat-submit-btn" onclick="submitPatientScreening()" class="hidden touch-target btn-teal font-bold rounded-2xl px-5 cursor-pointer">
+                🔍 Check Photo &amp; Save Report
+              </button>
+            </div>
+
+            <button onclick="showPatientScreen('home')" class="touch-target bg-white border-2 border-slate-300 text-slate-800 font-bold rounded-2xl px-5 cursor-pointer">
+              ⬅️ Back to Home
+            </button>
+          </div>
+
+          <!-- Step: Result Screen -->
+          <div id="pat-screen-result" class="hidden flex flex-col gap-4">
+            <h3 class="font-display font-extrabold text-xl text-slate-900">Your Screening Result</h3>
+            <div id="pat-result-card" class="flex flex-col gap-3"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button onclick="speakCurrentResult()" class="touch-target bg-white border-2 border-teal-700 text-teal-900 font-bold rounded-2xl px-4 cursor-pointer" id="lbl-listen">
+                🔊 Listen (Read Aloud)
+              </button>
+              <button onclick="toggleFindDoctor()" class="touch-target bg-white border-2 border-teal-700 text-teal-900 font-bold rounded-2xl px-4 cursor-pointer" id="lbl-find-doc">
+                🏥 Find a Doctor / Lab
+              </button>
+            </div>
+            <div id="pat-find-doctor-info" class="hidden rounded-2xl bg-teal-50 border-2 border-teal-700 p-4 text-teal-950 font-semibold text-sm"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button onclick="showPatientScreen('capture')" class="touch-target bg-white border-2 border-amber-700 text-amber-950 font-bold rounded-2xl px-4 cursor-pointer" id="lbl-retake">
+                🔄 Retake Photo
+              </button>
+              <button onclick="openPatientHistory()" class="touch-target bg-white border-2 border-teal-700 text-teal-900 font-bold rounded-2xl px-4 cursor-pointer">
+                📋 My Results
+              </button>
+            </div>
+            <button onclick="showPatientScreen('home')" class="touch-target btn-teal font-bold rounded-2xl px-5 cursor-pointer">
+              ⬅️ Back to Home
+            </button>
+          </div>
+
+          <!-- Step: History -->
+          <div id="pat-screen-history" class="hidden flex flex-col gap-3">
+            <h3 class="font-display font-extrabold text-xl text-slate-900">📋 My Screening History</h3>
+            <div id="pat-history-list" class="flex flex-col gap-3"></div>
+            <button onclick="showPatientScreen('home')" class="touch-target bg-white border-2 border-slate-300 text-slate-800 font-bold rounded-2xl px-5 cursor-pointer">
+              ⬅️ Back to Home
+            </button>
+          </div>
+
+          <!-- Step: Privacy & Double-Confirmed Delete My Data -->
+          <div id="pat-screen-privacy" class="hidden flex flex-col gap-4">
+            <h3 class="font-display font-extrabold text-xl text-slate-900">🔒 Privacy &amp; Data Deletion</h3>
+            <div id="pat-privacy-info" class="rounded-2xl bg-teal-50 border-2 border-teal-700 p-4 text-sm font-semibold text-slate-900"></div>
+            <button onclick="document.getElementById('pat-del-confirm-box').classList.remove('hidden')" class="touch-target btn-amber font-bold rounded-2xl px-5 cursor-pointer">
+              🗑️ Request Deletion of My Data
+            </button>
+            <div id="pat-del-confirm-box" class="hidden rounded-2xl bg-amber-50 border-2 border-amber-700 p-4 flex flex-col gap-3">
+              <p class="text-sm font-bold text-amber-950">
+                Permanent Action: Deleting your data removes all photos, reports, and chat history. Only anonymised aggregate counts remain.
+              </p>
+              <label class="flex items-center gap-2 text-sm font-semibold text-slate-900 cursor-pointer">
+                <input id="pat-del-checkbox" type="checkbox" class="w-5 h-5" onchange="document.getElementById('pat-del-final-btn').disabled = !this.checked" />
+                <span>I understand this will permanently delete all my screening photos and reports.</span>
+              </label>
+              <button id="pat-del-final-btn" disabled onclick="confirmPatientDeletion()" class="touch-target btn-teal font-bold rounded-2xl px-5 cursor-pointer disabled:opacity-40">
+                ⚠️ Confirm Permanent Deletion
+              </button>
+            </div>
+            <div id="pat-del-status" class="text-sm font-bold"></div>
+            <button onclick="showPatientScreen('home')" class="touch-target bg-white border-2 border-slate-300 text-slate-800 font-bold rounded-2xl px-5 cursor-pointer">
+              ⬅️ Back to Home
+            </button>
+          </div>
+        </div>
+
+        <!-- DOCTOR WORKSPACE -->
+        <div id="doctor-workspace" class="hidden flex flex-col gap-5">
+          <div id="doc-expiry-banner" class="rounded-2xl p-4 font-semibold text-sm"></div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="flex flex-col gap-3">
+              <h3 class="font-display font-extrabold text-xl text-slate-900">Assigned Patients</h3>
+              <select id="doc-patient-select" onchange="loadDoctorPatientReports()" class="touch-target w-full rounded-2xl bg-white border-2 border-teal-200 px-4"></select>
+              <label class="flex items-center gap-2 text-sm font-bold text-slate-800 cursor-pointer">
+                <input id="doc-gradcam-toggle" type="checkbox" checked class="w-5 h-5" onchange="renderSelectedDoctorReport()" />
+                <span>Show Grad-CAM Attention Map</span>
+              </label>
+              <div id="doc-reports-list" class="flex flex-col gap-2"></div>
+            </div>
+            <div id="doc-report-detail" class="rounded-2xl bg-white/80 border border-teal-200 p-4 flex flex-col gap-3">
+              <div class="text-sm text-slate-600">Select an assigned patient and report to inspect.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ADMIN WORKSPACE (Counts-Only Dashboard — Zero Medical Images) -->
+        <div id="admin-workspace" class="hidden flex flex-col gap-6">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="admin-counts-grid"></div>
+          <div class="flex flex-wrap gap-2" id="admin-tab-buttons"></div>
+          <div id="admin-tab-content" class="rounded-2xl bg-white/85 border border-teal-200 p-5"></div>
+        </div>
+
+        <!-- MULTILINGUAL HYBRID CHATBOT PANEL -->
+        <div id="chatbot-workspace" class="hidden max-w-2xl mx-auto flex flex-col gap-4 pt-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="chat-title" class="font-display font-extrabold text-xl text-slate-900">💬 AI Screening Assistant</h3>
+            <button id="chat-back-btn" onclick="closeChatbotScreen()" class="hidden touch-target bg-white border-2 border-slate-300 text-slate-800 font-bold rounded-xl px-4 text-sm cursor-pointer">
+              ⬅️ Back
+            </button>
+          </div>
+          <div id="chat-warning-banner" class="rounded-2xl bg-teal-50 border-2 border-teal-700 p-3 text-sm font-semibold text-teal-950"></div>
+          <div id="chat-guided-buttons" class="flex flex-wrap gap-2"></div>
+          <button onclick="escalateChat()" class="touch-target btn-amber font-bold rounded-2xl px-4 text-sm cursor-pointer self-start">
+            🙋 Talk to a Human / Admin
+          </button>
+          <div id="chat-history-box" class="bg-white/90 border border-teal-200 rounded-2xl p-4 max-h-80 overflow-y-auto flex flex-col gap-3"></div>
+          <form id="chat-form" class="flex gap-2">
+            <input id="chat-input" type="text" required placeholder="Ask a question (never enter passwords, OTPs, or ID numbers)..." class="touch-target flex-1 rounded-2xl bg-white border-2 border-teal-200 px-4" />
+            <button type="submit" class="touch-target btn-teal font-bold px-6 rounded-2xl cursor-pointer">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ===== LIVE WELLNESS & SYSTEM READINESS PULSE BAR ===== -->
+      <section id="pulse-section" class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 justify-between">
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="w-10 h-10 rounded-xl bg-teal-700/15 text-teal-700 flex items-center justify-center">
+            <svg class="w-5 h-5 animate-pulse-soft" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Screening Pipeline</div>
+            <div class="font-display font-extrabold text-base text-slate-900" id="pipeline-status-text">MobileNetV2 Ready</div>
+          </div>
+        </div>
+        <div class="w-full h-14 bg-slate-900/5 rounded-2xl overflow-hidden border border-white/80 relative">
+          <canvas id="ecg-canvas" class="w-full h-full block"></canvas>
+        </div>
+        <button id="pulse-boost-btn" class="touch-target shrink-0 text-xs font-bold px-4 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 cursor-pointer">
+          Pulse Check
+        </button>
+      </section>
+
+    </main>
+
+    <!-- ===== BOTTOM VIDEO WIDGET ===== -->
+    <div class="fixed bottom-4 right-4 z-40 hidden sm:block">
+      <div class="glass-nav rounded-2xl p-3 flex flex-col gap-2.5 w-[225px]">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+            Background Video
+          </span>
+          <button id="toggle-video-btn" class="w-7 h-7 rounded-lg bg-teal-700 text-white flex items-center justify-center cursor-pointer" title="Play/Pause Video">▶</button>
+        </div>
+        <div class="flex flex-col gap-1">
+          <div class="flex justify-between text-[11px] font-semibold text-slate-600"><span>Video Blur</span><span id="blur-label">0px</span></div>
+          <input id="blur-slider" type="range" min="0" max="20" value="0" class="clinic-slider w-full" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <div class="flex justify-between text-[11px] font-semibold text-slate-600"><span>Dim / Scrim</span><span id="dim-label">45%</span></div>
+          <input id="dim-slider" type="range" min="0" max="85" value="45" class="clinic-slider w-full" />
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== AUTHENTICATION MODAL (LOGIN & OTP SIGNUP) ==================== -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-start sm:items-center justify-center p-4 modal-backdrop overflow-y-auto">
+    <div class="glass-card rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-white my-4 sm:my-8">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display font-extrabold text-2xl text-slate-900">Account Access</h2>
+        <button onclick="closeAuthModal()" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mb-5">
+        <button id="tab-login-btn" onclick="switchAuthTab('login')" class="touch-target rounded-2xl font-bold btn-teal cursor-pointer">🔑 Sign In</button>
+        <button id="tab-signup-btn" onclick="switchAuthTab('signup')" class="touch-target rounded-2xl font-bold bg-white border-2 border-teal-700 text-teal-900 cursor-pointer">📝 Patient OTP</button>
+      </div>
+
+      <!-- Sign In Form -->
+      <form id="login-form" class="flex flex-col gap-3">
+        <div class="flex gap-2 items-center">
+          <select id="login-country-code" aria-label="Country code for phone login" title="Country code (used when entering a mobile number)" class="touch-target px-2.5 rounded-2xl bg-white border-2 border-teal-200 text-sm font-bold text-slate-800 shrink-0">
+            <option value="+91" selected>🇮🇳 +91</option>
+            <option value="+1">🇺🇸 +1</option>
+            <option value="+44">🇬🇧 +44</option>
+            <option value="+971">🇦🇪 +971</option>
+            <option value="+65">🇸🇬 +65</option>
+            <option value="+61">🇦🇺 +61</option>
+            <option value="+49">🇩🇪 +49</option>
+            <option value="+81">🇯🇵 +81</option>
+          </select>
+          <input id="login-ident" type="text" required placeholder="Email or Phone Number" oninput="syncCountryCodeState('login-ident', 'login-country-code')" class="touch-target flex-1 min-w-0 px-4 rounded-2xl bg-white border-2 border-teal-200" />
+        </div>
+        <input id="login-pw" type="password" required placeholder="Password" class="touch-target w-full px-4 rounded-2xl bg-white border-2 border-teal-200" />
+        <div id="login-status" class="hidden rounded-xl p-2.5 text-sm font-semibold"></div>
+        <button type="submit" class="touch-target btn-teal font-bold rounded-2xl mt-1 cursor-pointer">Sign In</button>
+        <button id="google-oauth-btn" type="button" onclick="startGoogleOAuth()" class="hidden touch-target w-full bg-white hover:bg-slate-50 border-2 border-slate-300 text-slate-800 font-bold px-4 rounded-2xl cursor-pointer flex items-center justify-center gap-2">
+          <span>G</span><span>Continue with Google (Supabase)</span>
+        </button>
+        <div id="auth-provider-badge" class="text-[11px] text-center font-semibold text-slate-500">Auth Provider: Local Fallback (set SUPABASE_URL &amp; SUPABASE_ANON_KEY in .env to enable Supabase)</div>
+        <button type="button" onclick="switchAuthTab('reset')" class="text-sm font-bold text-teal-800 hover:underline text-center py-1 cursor-pointer bg-transparent border-0">
+          Forgot password? Reset via Email or WhatsApp
+        </button>
+      </form>
+
+      <!-- Google OAuth First-Time Screening Consent Panel -->
+      <form id="oauth-consent-panel" class="hidden flex flex-col gap-3">
+        <div class="text-sm font-bold text-teal-900">Complete Your Profile &amp; Screening Consent</div>
+        <div id="oauth-user-note" class="text-xs font-medium text-slate-600"></div>
+        <input id="oauth-name" type="text" required placeholder="Full Name" class="touch-target w-full px-3 rounded-2xl bg-white border-2 border-teal-200" />
+        <label class="flex items-start gap-2 text-sm font-medium text-slate-800 cursor-pointer">
+          <input id="oauth-consent-screen" type="checkbox" class="w-5 h-5 mt-0.5" />
+          <span>I understand this is a screening aid only (not a diagnosis) and consent to image screening (closed cases deleted after 180 days).</span>
+        </label>
+        <label class="flex items-start gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+          <input id="oauth-consent-train" type="checkbox" class="w-5 h-5 mt-0.5" />
+          <span>Optional: I consent to anonymised image use (no name/ID) to improve the AI model.</span>
+        </label>
+        <div id="oauth-consent-status" class="hidden rounded-xl p-2.5 text-sm font-semibold"></div>
+        <button type="submit" class="touch-target btn-teal font-bold rounded-2xl cursor-pointer">Continue to Screening</button>
+      </form>
+
+      <!-- Forgot / Reset Password Panel -->
+      <div id="reset-panel" class="hidden flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div class="text-sm font-bold text-teal-900">Reset Forgotten Password</div>
+          <button type="button" onclick="switchAuthTab('login')" class="text-xs font-bold text-teal-700 hover:underline cursor-pointer bg-transparent border-0">← Back to Sign In</button>
+        </div>
+        <div class="flex gap-2 items-center">
+          <span id="reset-wa-icon" title="WhatsApp OTP (for mobile numbers) or Email OTP" class="w-10 h-11 rounded-2xl bg-emerald-50 border-2 border-emerald-500 text-emerald-700 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.07c-.24.68-1.41 1.3-1.95 1.38-.51.08-1.16.11-1.87-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.76-2.18 1.03-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.33.02.53-.1.2-.15.33-.3.5-.15.17-.31.38-.45.51-.15.15-.31.31-.13.61.18.3.79 1.31 1.7 2.12 1.17 1.04 2.15 1.36 2.45 1.51.3.15.48.13.66-.08.18-.2.76-.88.96-1.18.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.34.07.12.07.7-.17 1.38z"/>
+            </svg>
+          </span>
+          <select id="reset-country-code" aria-label="Country code for password reset" class="touch-target px-2 rounded-2xl bg-white border-2 border-teal-200 text-sm font-bold text-slate-800 shrink-0">
+            <option value="+91" selected>🇮🇳 +91</option>
+            <option value="+1">🇺🇸 +1</option>
+            <option value="+44">🇬🇧 +44</option>
+            <option value="+971">🇦🇪 +971</option>
+            <option value="+65">🇸🇬 +65</option>
+            <option value="+61">🇦🇺 +61</option>
+            <option value="+49">🇩🇪 +49</option>
+            <option value="+81">🇯🇵 +81</option>
+          </select>
+          <input id="reset-target" type="text" placeholder="Registered WhatsApp No. or Email" oninput="onResetTargetInput()" class="touch-target flex-1 min-w-0 px-3 rounded-2xl bg-white border-2 border-teal-200" />
+        </div>
+        <button id="send-reset-otp-btn" type="button" onclick="sendResetOtp()" class="touch-target w-full bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-700 text-emerald-950 font-bold px-4 rounded-2xl cursor-pointer transition">Send Reset OTP on WhatsApp</button>
+        <div id="reset-step-status" class="hidden rounded-xl p-2.5 text-sm font-semibold"></div>
+        <div id="reset-proto-banner" class="hidden rounded-xl p-2.5 text-sm font-semibold bg-amber-50 border-2 border-amber-700 text-amber-950"></div>
+
+        <form id="reset-confirm-form" class="flex flex-col gap-2.5 pt-2 border-t border-teal-100">
+          <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">Enter 6-Digit Reset OTP &amp; New Password</div>
+          <div id="reset-otp-digits-group" class="grid grid-cols-6 gap-1.5" aria-label="6-digit reset OTP code">
+            <input id="reset-otp-digit-0" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Reset OTP digit 1" class="reset-otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="reset-otp-digit-1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Reset OTP digit 2" class="reset-otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="reset-otp-digit-2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Reset OTP digit 3" class="reset-otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="reset-otp-digit-3" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Reset OTP digit 4" class="reset-otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="reset-otp-digit-4" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Reset OTP digit 5" class="reset-otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="reset-otp-digit-5" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Reset OTP digit 6" class="reset-otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+          </div>
+          <input id="reset-new-pw" type="password" required placeholder="New Password (8+ chars, A-Z, a-z, 0-9)" class="touch-target w-full px-3 rounded-2xl bg-white border-2 border-teal-200" />
+          <input id="reset-confirm-pw" type="password" required placeholder="Confirm New Password" class="touch-target w-full px-3 rounded-2xl bg-white border-2 border-teal-200" />
+          <div id="reset-confirm-status" class="hidden rounded-xl p-2.5 text-sm font-semibold"></div>
+          <button id="reset-submit-btn" type="submit" class="touch-target btn-teal font-bold rounded-2xl cursor-pointer">Reset Password</button>
+        </form>
+      </div>
+
+      <!-- Patient OTP Signup Form -->
+      <div id="signup-panel" class="hidden flex flex-col gap-3">
+        <div class="text-sm font-bold text-teal-900">Step 1: Verify Email or WhatsApp Number</div>
+        <div class="flex gap-2 items-center">
+          <span id="wa-icon-badge" title="WhatsApp OTP (for mobile numbers) or Email OTP" class="w-10 h-11 rounded-2xl bg-emerald-50 border-2 border-emerald-500 text-emerald-700 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.07c-.24.68-1.41 1.3-1.95 1.38-.51.08-1.16.11-1.87-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.76-2.18 1.03-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.33.02.53-.1.2-.15.33-.3.5-.15.17-.31.38-.45.51-.15.15-.31.31-.13.61.18.3.79 1.31 1.7 2.12 1.17 1.04 2.15 1.36 2.45 1.51.3.15.48.13.66-.08.18-.2.76-.88.96-1.18.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.34.07.12.07.7-.17 1.38z"/>
+            </svg>
+          </span>
+          <select id="otp-country-code" aria-label="Country code for WhatsApp OTP" title="Country code (used when entering a WhatsApp mobile number)" class="touch-target px-2 rounded-2xl bg-white border-2 border-teal-200 text-sm font-bold text-slate-800 shrink-0">
+            <option value="+91" selected>🇮🇳 +91</option>
+            <option value="+1">🇺🇸 +1</option>
+            <option value="+44">🇬🇧 +44</option>
+            <option value="+971">🇦🇪 +971</option>
+            <option value="+65">🇸🇬 +65</option>
+            <option value="+61">🇦🇺 +61</option>
+            <option value="+49">🇩🇪 +49</option>
+            <option value="+81">🇯🇵 +81</option>
+          </select>
+          <input id="otp-target" type="text" placeholder="WhatsApp No. or Email" oninput="onOtpTargetInput()" class="touch-target flex-1 min-w-0 px-3 rounded-2xl bg-white border-2 border-teal-200" />
+        </div>
+        <button id="send-otp-btn" type="button" onclick="sendOtp()" class="touch-target w-full bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-700 text-emerald-950 font-bold px-4 rounded-2xl cursor-pointer transition">Send OTP on WhatsApp</button>
+        <div class="text-xs font-medium text-slate-600">Enter mobile number for WhatsApp OTP, or enter your email address for Email OTP.</div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="otp-digits-group" class="grid grid-cols-6 gap-1.5 flex-1 min-w-[220px]" aria-label="6-digit OTP code">
+            <input id="otp-digit-0" data-otp-idx="0" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="OTP digit 1" class="otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="otp-digit-1" data-otp-idx="1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="OTP digit 2" class="otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="otp-digit-2" data-otp-idx="2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="OTP digit 3" class="otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="otp-digit-3" data-otp-idx="3" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="OTP digit 4" class="otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="otp-digit-4" data-otp-idx="4" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="OTP digit 5" class="otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+            <input id="otp-digit-5" data-otp-idx="5" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="OTP digit 6" class="otp-digit-box touch-target w-full text-center text-lg font-extrabold rounded-xl bg-white border-2 border-teal-200 focus:border-teal-700 outline-none" />
+          </div>
+          <button id="verify-otp-btn" type="button" onclick="verifyOtp()" class="touch-target bg-emerald-50 border-2 border-emerald-700 text-emerald-900 font-bold px-4 rounded-2xl cursor-pointer shrink-0">Verify</button>
+        </div>
+        <div id="otp-step-status" class="hidden rounded-xl p-2.5 text-sm font-semibold"></div>
+        <div id="otp-proto-banner" class="hidden rounded-xl p-2.5 text-sm font-semibold bg-amber-50 border-2 border-amber-700 text-amber-950"></div>
+
+        <form id="register-form" class="flex flex-col gap-2.5 pt-2 border-t border-teal-100">
+          <div class="text-sm font-bold text-teal-900">Step 2: Profile &amp; Plain-Language Consent</div>
+          <input id="reg-name" type="text" required placeholder="Full Name" class="touch-target w-full px-3 rounded-2xl bg-white border-2 border-teal-200" />
+          <input id="reg-email" type="email" placeholder="Email (optional — leave blank if using WhatsApp)" class="touch-target w-full px-3 rounded-2xl bg-white border-2 border-teal-200" />
+          <input id="reg-phone" type="text" placeholder="Phone (optional — leave blank if using email)" class="touch-target w-full px-3 rounded-2xl bg-white border-2 border-teal-200" />
+          <input id="reg-pw" type="password" required placeholder="Password (8+ chars, A-Z, a-z, 0-9)" class="touch-target w-full px-3 rounded-2xl bg-white border-2 border-teal-200" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="reg-age" type="number" min="0" max="125" value="25" placeholder="Age" class="touch-target px-3 rounded-2xl bg-white border-2 border-teal-200" />
+            <select id="reg-sex" class="touch-target px-3 rounded-2xl bg-white border-2 border-teal-200">
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <label class="flex items-start gap-2 text-sm font-medium text-slate-800 cursor-pointer">
+            <input id="reg-consent-screen" type="checkbox" class="w-5 h-5 mt-0.5" />
+            <span>I understand this is a screening aid only (not a diagnosis) and consent to image screening (closed cases deleted after 180 days).</span>
+          </label>
+          <label class="flex items-start gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+            <input id="reg-consent-train" type="checkbox" class="w-5 h-5 mt-0.5" />
+            <span>Optional: I consent to anonymised image use (no name/ID) to improve the AI model.</span>
+          </label>
+          <div id="reg-step-status" class="hidden rounded-xl p-2.5 text-sm font-semibold"></div>
+          <button type="submit" class="touch-target btn-teal font-bold rounded-2xl cursor-pointer">Create Patient Account</button>
+        </form>
+      </div>
+
+      <div id="auth-feedback" class="mt-3 text-sm font-semibold"></div>
+    </div>
+  </div>
+
+  <!-- ==================== FRONTEND APPLICATION LOGIC & 3D ENGINE ==================== -->
+  <script>
+    const state = {
+      lang: 'en',
+      locale: null,
+      config: null,
+      user: null,
+      lastResult: null,
+      docReports: [],
+      selectedDocReport: null,
+      chatSessionId: 'web_' + Math.random().toString(36).slice(2, 10),
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, (c) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
+    }
+
+    async function apiFetch(url, options = {}) {
+      const resp = await fetch(url, { credentials: 'same-origin', ...options });
+      const isJson = (resp.headers.get('content-type') || '').includes('application/json');
+      const payload = isJson ? await resp.json() : null;
+      if (!resp.ok) {
+        throw new Error((payload && payload.detail) || 'Request failed. Please try again.');
+      }
+      return payload;
+    }
+
+    // -----------------------------------------------------------------------
+    // Language & Locale Binding
+    // -----------------------------------------------------------------------
+    async function setLanguage(lang) {
+      state.lang = lang;
+      localStorage.setItem('vitascan_lang', lang);
+      document.getElementById('lang-select').value = lang;
+      state.locale = await apiFetch(`/api/locales/${lang}`);
+      const app = state.locale.app || {};
+      const ui = state.locale.ui || {};
+
+      document.getElementById('global-disclaimer').textContent = app.disclaimer || state.config?.disclaimer || '';
+      document.getElementById('pat-home-heading').textContent = app.home_heading || 'What would you like to do?';
+      document.getElementById('lbl-new-check').textContent = app.nav_new_check || '📷 New Check';
+      document.getElementById('lbl-my-results').textContent = app.nav_my_results || '📋 My Results';
+      document.getElementById('lbl-help').textContent = app.nav_help || '💬 Help';
+      document.getElementById('lbl-privacy').textContent = app.nav_privacy || '🔒 Privacy & Delete Data';
+      document.getElementById('lbl-guide-heading').textContent = app.guide_heading || 'How to Take a Clear Eyelid Photo';
+      document.getElementById('lbl-symptom-q').textContent = app.symptom_question || '';
+      document.getElementById('lbl-sym-yes').textContent = app.symptom_yes || '🚨 Yes';
+      document.getElementById('lbl-sym-no').textContent = app.symptom_no || '✅ No';
+      document.getElementById('lbl-sym-urgent').textContent = app.symptom_urgent || '';
+      document.getElementById('lbl-guide-steps').textContent = app.guide_steps || '';
+      document.getElementById('lbl-guide-ready').textContent = app.guide_ready || '📷 Continue';
+      document.getElementById('lbl-capture-heading').textContent = app.capture_heading || 'Take or Upload Eyelid Photo';
+      document.getElementById('lbl-listen').textContent = app.listen_btn || '🔊 Listen';
+      document.getElementById('lbl-find-doc').textContent = app.find_doctor_btn || '🏥 Find a Doctor / Lab';
+      document.getElementById('lbl-retake').textContent = app.retake_btn || '🔄 Retake Photo';
+      document.getElementById('pat-find-doctor-info').textContent = app.find_doctor_info || '';
+      document.getElementById('chat-title').textContent = '💬 ' + (ui.title || 'AI Screening Assistant');
+      document.getElementById('chat-warning-banner').textContent = ui.warning_banner || '';
+      document.getElementById('chat-input').placeholder = ui.input_placeholder || 'Ask a question...';
+
+      if (state.user && !state.user.must_change_password) {
+        await loadChatbot();
+      }
+    }
+
+    document.getElementById('lang-select').addEventListener('change', (e) => setLanguage(e.target.value));
+
+    // -----------------------------------------------------------------------
+    // Auth Modal & Session Bootstrap
+    // -----------------------------------------------------------------------
+    function openAuthModal(tab = 'login') {
+      document.getElementById('auth-modal').classList.remove('hidden');
+      document.getElementById('auth-modal').classList.add('flex');
+      switchAuthTab(tab);
+    }
+    function closeAuthModal() {
+      document.getElementById('auth-modal').classList.add('hidden');
+      document.getElementById('auth-modal').classList.remove('flex');
+    }
+    function setAuthBoxStatus(id, msg, ok = false) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.className = ok
+        ? 'rounded-xl p-2.5 text-sm font-semibold bg-emerald-50 border border-emerald-700 text-emerald-950'
+        : 'rounded-xl p-2.5 text-sm font-semibold bg-amber-50 border-2 border-amber-700 text-amber-950';
+      el.textContent = msg;
+    }
+
+    function switchAuthTab(tab) {
+      const isLogin = tab === 'login';
+      const isSignup = tab === 'signup';
+      const isReset = tab === 'reset';
+      document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('signup-panel').classList.toggle('hidden', !isSignup);
+      document.getElementById('reset-panel').classList.toggle('hidden', !isReset);
+      document.getElementById('oauth-consent-panel')?.classList.toggle('hidden', tab !== 'oauth_consent');
+      document.getElementById('tab-login-btn').className = isLogin
+        ? 'touch-target rounded-2xl font-bold btn-teal cursor-pointer'
+        : 'touch-target rounded-2xl font-bold bg-white border-2 border-teal-700 text-teal-900 cursor-pointer';
+      document.getElementById('tab-signup-btn').className = isSignup
+        ? 'touch-target rounded-2xl font-bold btn-teal cursor-pointer'
+        : 'touch-target rounded-2xl font-bold bg-white border-2 border-teal-700 text-teal-900 cursor-pointer';
+      document.getElementById('auth-feedback').textContent = '';
+    }
+    function handleHeroStart() {
+      if (state.user) {
+        document.getElementById('workspace-section').scrollIntoView({ behavior: 'smooth' });
+      } else {
+        openAuthModal('login');
+      }
+    }
+
+    function syncCountryCodeState(inputId, selectId) {
+      const val = (document.getElementById(inputId)?.value || '').trim();
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      const isEmailOrE164 = val.includes('@') || val.startsWith('+');
+      sel.disabled = isEmailOrE164;
+      sel.classList.toggle('opacity-50', isEmailOrE164);
+    }
+
+    function resolveContactWithCountryCode(inputId, selectId) {
+      const raw = (document.getElementById(inputId)?.value || '').trim();
+      if (!raw || raw.includes('@') || raw.startsWith('+')) {
+        return raw;
+      }
+      const digits = raw.replace(/[\s\-()]+/g, '');
+      if (/^\d{7,14}$/.test(digits)) {
+        const code = document.getElementById(selectId)?.value || '+91';
+        return code + digits;
+      }
+      return raw;
+    }
+
+    let otpInFlight = false;
+    let otpCooldownSeconds = 0;
+    let otpCooldownTimer = null;
+    let otpVerified = false;
+
+    function setOtpVerifiedUi(verified) {
+      otpVerified = verified;
+      const vBtn = document.getElementById('verify-otp-btn');
+      const boxes = document.querySelectorAll('.otp-digit-box');
+      if (vBtn) {
+        vBtn.disabled = verified;
+        vBtn.textContent = verified ? 'Verified ✓' : 'Verify';
+        vBtn.classList.toggle('opacity-75', verified);
+      }
+      boxes.forEach((box) => {
+        box.readOnly = verified;
+        box.classList.toggle('border-emerald-600', verified);
+        box.classList.toggle('bg-emerald-50', verified);
+      });
+    }
+
+    function defaultSendOtpLabel() {
+      const raw = (document.getElementById('otp-target')?.value || '').trim();
+      return raw.includes('@') ? 'Send OTP via Email' : 'Send OTP on WhatsApp';
+    }
+
+    function onOtpTargetInput() {
+      if (otpVerified) setOtpVerifiedUi(false);
+      syncCountryCodeState('otp-target', 'otp-country-code');
+      const raw = (document.getElementById('otp-target')?.value || '').trim();
+      const iconBadge = document.getElementById('wa-icon-badge');
+      if (iconBadge) {
+        iconBadge.classList.toggle('opacity-40', raw.includes('@'));
+      }
+      if (!otpInFlight && otpCooldownSeconds <= 0) {
+        const btn = document.getElementById('send-otp-btn');
+        if (btn) btn.textContent = defaultSendOtpLabel();
+      }
+    }
+
+    function updateSendOtpButtonState() {
+      const btn = document.getElementById('send-otp-btn');
+      if (!btn) return;
+      if (otpInFlight) {
+        btn.disabled = true;
+        btn.classList.add('opacity-60');
+        btn.textContent = 'Sending...';
+        return;
+      }
+      if (otpCooldownSeconds > 0) {
+        btn.disabled = true;
+        btn.classList.add('opacity-60');
+        btn.textContent = `Resend OTP in ${otpCooldownSeconds}s`;
+        return;
+      }
+      btn.disabled = false;
+      btn.classList.remove('opacity-60');
+      btn.textContent = defaultSendOtpLabel();
+    }
+
+    function startOtpCooldown(seconds) {
+      if (otpCooldownTimer) {
+        clearInterval(otpCooldownTimer);
+        otpCooldownTimer = null;
+      }
+      otpCooldownSeconds = Math.max(0, parseInt(seconds || 0, 10));
+      updateSendOtpButtonState();
+      if (otpCooldownSeconds > 0) {
+        otpCooldownTimer = setInterval(() => {
+          otpCooldownSeconds = Math.max(0, otpCooldownSeconds - 1);
+          updateSendOtpButtonState();
+          if (otpCooldownSeconds <= 0) {
+            clearInterval(otpCooldownTimer);
+            otpCooldownTimer = null;
+          }
+        }, 1000);
+      }
+    }
+
+    function getOtpCode() {
+      return Array.from(document.querySelectorAll('.otp-digit-box'))
+        .map((el) => (el.value || '').replace(/\D/g, '').slice(0, 1))
+        .join('');
+    }
+
+    function setupDigitBoxGroup(selector) {
+      const boxes = Array.from(document.querySelectorAll(selector));
+      boxes.forEach((box, idx) => {
+        box.addEventListener('input', (e) => {
+          const digits = (e.target.value || '').replace(/\D/g, '');
+          if (digits.length > 1) {
+            for (let i = 0; i < Math.min(digits.length, boxes.length); i++) {
+              boxes[i].value = digits[i];
+            }
+            boxes[Math.min(digits.length, boxes.length - 1)].focus();
+            return;
+          }
+          e.target.value = digits;
+          if (digits && idx < boxes.length - 1) {
+            boxes[idx + 1].focus();
+          }
+        });
+        box.addEventListener('keydown', (e) => {
+          if (e.key === 'Backspace' && !box.value && idx > 0) {
+            boxes[idx - 1].value = '';
+            boxes[idx - 1].focus();
+          } else if (e.key === 'ArrowLeft' && idx > 0) {
+            boxes[idx - 1].focus();
+          } else if (e.key === 'ArrowRight' && idx < boxes.length - 1) {
+            boxes[idx + 1].focus();
+          }
+        });
+        box.addEventListener('paste', (e) => {
+          e.preventDefault();
+          const pasted = (e.clipboardData || window.clipboardData).getData('text') || '';
+          const digits = pasted.replace(/\D/g, '').slice(0, boxes.length);
+          if (!digits) return;
+          for (let i = 0; i < boxes.length; i++) {
+            boxes[i].value = digits[i] || '';
+          }
+          boxes[Math.min(digits.length - 1, boxes.length - 1)].focus();
+        });
+      });
+    }
+    setupDigitBoxGroup('.otp-digit-box');
+    setupDigitBoxGroup('.reset-otp-digit-box');
+
+    let resetOtpInFlight = false;
+    let resetCooldownSeconds = 0;
+    let resetCooldownTimer = null;
+
+    function defaultResetOtpLabel() {
+      const raw = (document.getElementById('reset-target')?.value || '').trim();
+      return raw.includes('@') ? 'Send Reset OTP via Email' : 'Send Reset OTP on WhatsApp';
+    }
+
+    function onResetTargetInput() {
+      syncCountryCodeState('reset-target', 'reset-country-code');
+      const raw = (document.getElementById('reset-target')?.value || '').trim();
+      const icon = document.getElementById('reset-wa-icon');
+      if (icon) icon.classList.toggle('opacity-40', raw.includes('@'));
+      if (!resetOtpInFlight && resetCooldownSeconds <= 0) {
+        const btn = document.getElementById('send-reset-otp-btn');
+        if (btn) btn.textContent = defaultResetOtpLabel();
+      }
+    }
+
+    function updateSendResetBtnState() {
+      const btn = document.getElementById('send-reset-otp-btn');
+      if (!btn) return;
+      if (resetOtpInFlight) {
+        btn.disabled = true;
+        btn.classList.add('opacity-60');
+        btn.textContent = 'Sending...';
+        return;
+      }
+      if (resetCooldownSeconds > 0) {
+        btn.disabled = true;
+        btn.classList.add('opacity-60');
+        btn.textContent = `Resend Reset OTP in ${resetCooldownSeconds}s`;
+        return;
+      }
+      btn.disabled = false;
+      btn.classList.remove('opacity-60');
+      btn.textContent = defaultResetOtpLabel();
+    }
+
+    function startResetCooldown(seconds) {
+      if (resetCooldownTimer) {
+        clearInterval(resetCooldownTimer);
+        resetCooldownTimer = null;
+      }
+      resetCooldownSeconds = Math.max(0, parseInt(seconds || 0, 10));
+      updateSendResetBtnState();
+      if (resetCooldownSeconds > 0) {
+        resetCooldownTimer = setInterval(() => {
+          resetCooldownSeconds = Math.max(0, resetCooldownSeconds - 1);
+          updateSendResetBtnState();
+          if (resetCooldownSeconds <= 0) {
+            clearInterval(resetCooldownTimer);
+            resetCooldownTimer = null;
+          }
+        }, 1000);
+      }
+    }
+
+    async function sendResetOtp() {
+      if (resetOtpInFlight || resetCooldownSeconds > 0) return;
+      const target = resolveContactWithCountryCode('reset-target', 'reset-country-code');
+      const protoBanner = document.getElementById('reset-proto-banner');
+      if (protoBanner) {
+        protoBanner.classList.add('hidden');
+        protoBanner.textContent = '';
+      }
+      resetOtpInFlight = true;
+      updateSendResetBtnState();
+      setAuthBoxStatus('reset-step-status', '⏳ Sending reset verification code...', true);
+      try {
+        const res = await apiFetch('/api/auth/password-reset/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contact_target: target }),
+        });
+        setAuthBoxStatus('reset-step-status', '✅ ' + res.message, true);
+        if (res.prototype_mode && res.prototype_otp && protoBanner) {
+          protoBanner.classList.remove('hidden');
+          protoBanner.textContent = `Local Prototype Mode (simulated Reset OTP — development only): ${res.prototype_otp}`;
+        }
+        startResetCooldown(res.cooldown_seconds || 60);
+        document.getElementById('reset-otp-digit-0')?.focus();
+      } catch (err) {
+        setAuthBoxStatus('reset-step-status', '⚠️ ' + err.message, false);
+      } finally {
+        resetOtpInFlight = false;
+        updateSendResetBtnState();
+      }
+    }
+
+    document.getElementById('reset-confirm-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const target = resolveContactWithCountryCode('reset-target', 'reset-country-code');
+      const otpCode = Array.from(document.querySelectorAll('.reset-otp-digit-box'))
+        .map((el) => (el.value || '').replace(/\D/g, '').slice(0, 1))
+        .join('');
+      const newPw = document.getElementById('reset-new-pw').value;
+      const confirmPw = document.getElementById('reset-confirm-pw').value;
+      if (newPw !== confirmPw) {
+        setAuthBoxStatus('reset-confirm-status', '⚠️ New password and confirmation do not match.', false);
+        return;
+      }
+      const btn = document.getElementById('reset-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Resetting...';
+      try {
+        const res = await apiFetch('/api/auth/password-reset/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contact_target: target,
+            otp_code: otpCode,
+            new_password: newPw,
+          }),
+        });
+        document.querySelectorAll('.reset-otp-digit-box').forEach((box) => { box.value = ''; });
+        document.getElementById('reset-new-pw').value = '';
+        document.getElementById('reset-confirm-pw').value = '';
+        const protoBanner = document.getElementById('reset-proto-banner');
+        if (protoBanner) {
+          protoBanner.classList.add('hidden');
+          protoBanner.textContent = '';
+        }
+        switchAuthTab('login');
+        setAuthBoxStatus('login-status', '✅ ' + res.message, true);
+      } catch (err) {
+        setAuthBoxStatus('reset-confirm-status', '⚠️ ' + err.message, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Reset Password';
+      }
+    });
+
+    async function sendOtp() {
+      if (otpInFlight || otpCooldownSeconds > 0) return;
+      setOtpVerifiedUi(false);
+      document.querySelectorAll('.otp-digit-box').forEach((box) => { box.value = ''; });
+      const target = resolveContactWithCountryCode('otp-target', 'otp-country-code');
+      const protoBanner = document.getElementById('otp-proto-banner');
+      if (protoBanner) {
+        protoBanner.classList.add('hidden');
+        protoBanner.textContent = '';
+      }
+      otpInFlight = true;
+      updateSendOtpButtonState();
+      setAuthBoxStatus('otp-step-status', '⏳ Sending verification code...', true);
+      try {
+        const res = await apiFetch('/api/auth/otp/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contact_target: target }),
+        });
+        const displayMsg = res.prototype_mode
+          ? (res.message || 'Local Prototype Mode: simulated OTP generated.')
+          : (res.channel === 'whatsapp'
+              ? `OTP sent to your WhatsApp number (valid ${res.expires_minutes} minutes).`
+              : (res.message || `Verification code sent to your email address (valid ${res.expires_minutes} minutes).`));
+        setAuthBoxStatus('otp-step-status', '✅ ' + displayMsg, true);
+        if (res.prototype_mode && res.prototype_otp && protoBanner) {
+          protoBanner.classList.remove('hidden');
+          protoBanner.textContent = `Local Prototype Mode (simulated OTP — development only): ${res.prototype_otp}`;
+        }
+        startOtpCooldown(res.cooldown_seconds || 60);
+        const firstBox = document.getElementById('otp-digit-0');
+        if (firstBox) firstBox.focus();
+      } catch (err) {
+        setAuthBoxStatus('otp-step-status', '⚠️ ' + err.message, false);
+      } finally {
+        otpInFlight = false;
+        updateSendOtpButtonState();
+      }
+    }
+
+    async function verifyOtp() {
+      if (otpVerified) return;
+      const target = resolveContactWithCountryCode('otp-target', 'otp-country-code');
+      const code = getOtpCode();
+      const btn = document.getElementById('verify-otp-btn');
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+      try {
+        await apiFetch('/api/auth/otp/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contact_target: target, otp_code: code }),
+        });
+        setOtpVerifiedUi(true);
+        const protoBanner = document.getElementById('otp-proto-banner');
+        if (protoBanner) {
+          protoBanner.classList.add('hidden');
+          protoBanner.textContent = '';
+        }
+        setAuthBoxStatus('otp-step-status', '✅ Verified! Now fill in Step 2 below and click Create Patient Account.', true);
+        if (target.includes('@')) {
+          document.getElementById('reg-email').value = target;
+          document.getElementById('reg-phone').value = '';
+        } else {
+          document.getElementById('reg-phone').value = target.replace(/[\s\-()]+/g, '');
+          document.getElementById('reg-email').value = '';
+        }
+        document.getElementById('reg-step-status')?.classList.add('hidden');
+        document.getElementById('reg-name')?.focus();
+      } catch (err) {
+        setAuthBoxStatus('otp-step-status', '⚠️ ' + err.message, false);
+        btn.disabled = false;
+        btn.textContent = 'Verify';
+      }
+    }
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const regPhoneVal = resolveContactWithCountryCode('reg-phone', 'otp-country-code');
+        const res = await apiFetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            full_name: document.getElementById('reg-name').value,
+            email: document.getElementById('reg-email').value.trim() || null,
+            phone: regPhoneVal || null,
+            password: document.getElementById('reg-pw').value,
+            age: parseInt(document.getElementById('reg-age').value || '25', 10),
+            sex: document.getElementById('reg-sex').value,
+            consent_screening: document.getElementById('reg-consent-screen').checked,
+            consent_training_images: document.getElementById('reg-consent-train').checked,
+            preferred_language: state.lang,
+          }),
+        });
+        switchAuthTab('login');
+        setAuthBoxStatus('login-status', `✅ Account created (ID: ${res.patient_code}). Sign in below.`, true);
+      } catch (err) {
+        setAuthBoxStatus('reg-step-status', '⚠️ ' + err.message, false);
+      }
+    });
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const user = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            identifier: resolveContactWithCountryCode('login-ident', 'login-country-code'),
+            password: document.getElementById('login-pw').value,
+          }),
+        });
+        state.user = user;
+        closeAuthModal();
+        await renderAuthenticatedWorkspace();
+      } catch (err) {
+        setAuthBoxStatus('login-status', '⚠️ ' + err.message, false);
+      }
+    });
+
+    document.getElementById('force-pw-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('fp-msg');
+      try {
+        state.user = await apiFetch('/api/auth/change-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            current_password: document.getElementById('fp-current').value,
+            new_password: document.getElementById('fp-new').value,
+          }),
+        });
+        await renderAuthenticatedWorkspace();
+      } catch (err) {
+        msg.className = 'mt-3 text-sm font-semibold text-amber-900';
+        msg.textContent = err.message;
+      }
+    });
+
+    async function logoutUser() {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+      state.user = null;
+      state.lastResult = null;
+      renderGuestWorkspace();
+    }
+
+    function renderGuestWorkspace() {
+      document.getElementById('nav-auth-btn').classList.remove('hidden');
+      document.getElementById('nav-logout-btn').classList.add('hidden');
+      document.getElementById('guest-workspace').classList.remove('hidden');
+      document.getElementById('authed-header').classList.add('hidden');
+      document.getElementById('force-pw-workspace').classList.add('hidden');
+      document.getElementById('patient-workspace').classList.add('hidden');
+      document.getElementById('doctor-workspace').classList.add('hidden');
+      document.getElementById('admin-workspace').classList.add('hidden');
+      document.getElementById('chatbot-workspace').classList.add('hidden');
+    }
+
+    async function renderAuthenticatedWorkspace() {
+      const u = state.user;
+      document.getElementById('nav-auth-btn').classList.add('hidden');
+      document.getElementById('nav-logout-btn').classList.remove('hidden');
+      document.getElementById('guest-workspace').classList.add('hidden');
+      document.getElementById('authed-header').classList.remove('hidden');
+      document.getElementById('user-greeting').textContent = `Hello, ${u.full_name}`;
+      document.getElementById('user-role-badge').textContent =
+        u.admin_subrole ? `${u.role} (${u.admin_subrole})` : u.role;
+
+      ['force-pw-workspace', 'patient-workspace', 'doctor-workspace', 'admin-workspace', 'chatbot-workspace']
+        .forEach((id) => document.getElementById(id).classList.add('hidden'));
+
+      if (u.must_change_password) {
+        document.getElementById('force-pw-workspace').classList.remove('hidden');
+        return;
+      }
+
+      if (u.role === 'patient') {
+        document.getElementById('patient-workspace').classList.remove('hidden');
+        await initPatientWorkspace();
+      } else if (u.role === 'doctor') {
+        document.getElementById('doctor-workspace').classList.remove('hidden');
+        document.getElementById('chatbot-workspace').classList.remove('hidden');
+        await initDoctorWorkspace();
+        await loadChatbot();
+      } else if (u.role === 'admin') {
+        document.getElementById('admin-workspace').classList.remove('hidden');
+        document.getElementById('chatbot-workspace').classList.remove('hidden');
+        await initAdminWorkspace();
+        await loadChatbot();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Patient Flow Logic
+    // -----------------------------------------------------------------------
+    async function initPatientWorkspace() {
+      showPatientScreen('home');
+      const p = state.user.patient_profile;
+      const days = state.config?.retention_days || 180;
+      const noticeDays = state.config?.retention_notice_days || 30;
+      document.getElementById('pat-privacy-info').textContent =
+        `Patient ID: ${p?.patient_code || ''} • Screening Consent: Yes • Training Images Consent: ${p?.consent_training_images ? 'Yes' : 'No'}. Closed cases are kept for ${days} days with a ${noticeDays}-day notice before deletion.`;
+
+      const reports = await apiFetch('/api/patients/me/reports');
+      const noticeBanner = document.getElementById('pat-notice-banner');
+      if (reports.some((r) => r.deletion_notice_sent)) {
+        noticeBanner.classList.remove('hidden');
+        noticeBanner.textContent = '⏳ Retention Notice: One or more closed reports are marked for deletion within 30 days. Open My Results to see dates.';
+      } else {
+        noticeBanner.classList.add('hidden');
+      }
+
+      const trained = state.config?.trained_models?.eyelid;
+      document.getElementById('pat-demo-box').classList.toggle('hidden', Boolean(trained));
+    }
+
+    function showPatientScreen(screen) {
+      ['home', 'guide', 'capture', 'result', 'history', 'privacy'].forEach((s) => {
+        document.getElementById(`pat-screen-${s}`).classList.add('hidden');
+      });
+      document.getElementById('chatbot-workspace').classList.add('hidden');
+      document.getElementById(`pat-screen-${screen}`).classList.remove('hidden');
+    }
+
+    function setSymptomState(hasSevere) {
+      document.getElementById('pat-urgent-box').classList.toggle('hidden', !hasSevere);
+      document.getElementById('pat-guide-body').classList.toggle('hidden', hasSevere);
+    }
+
+    function openChatbotScreen() {
+      ['home', 'guide', 'capture', 'result', 'history', 'privacy'].forEach((s) => {
+        document.getElementById(`pat-screen-${s}`).classList.add('hidden');
+      });
+      document.getElementById('chatbot-workspace').classList.remove('hidden');
+      document.getElementById('chat-back-btn').classList.remove('hidden');
+      loadChatbot();
+    }
+    function closeChatbotScreen() {
+      document.getElementById('chat-back-btn').classList.add('hidden');
+      showPatientScreen('home');
+    }
+
+    // Instant upload preview + OpenCV blur/lighting validation
+    document.getElementById('pat-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const box = document.getElementById('pat-preview-box');
+      const imgEl = document.getElementById('pat-preview-img');
+      const statusEl = document.getElementById('pat-quality-status');
+      const submitBtn = document.getElementById('pat-submit-btn');
+
+      box.classList.remove('hidden');
+      imgEl.src = URL.createObjectURL(file);
+      submitBtn.classList.add('hidden');
+      statusEl.className = 'rounded-2xl p-3 font-semibold text-sm bg-teal-50 text-teal-900 border border-teal-200';
+      statusEl.textContent = 'Checking photo sharpness and lighting...';
+
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const qa = await apiFetch('/api/screenings/validate-preview', { method: 'POST', body: fd });
+        if (!qa.quality_passed) {
+          statusEl.className = 'rounded-2xl p-3 font-semibold text-sm bg-amber-50 text-amber-950 border-2 border-amber-700';
+          statusEl.textContent = '🔄 ' + qa.quality_warnings.join(' ') + ' Please retake a clearer photo instead of guessing.';
+        } else {
+          statusEl.className = 'rounded-2xl p-3 font-semibold text-sm bg-emerald-50 text-emerald-950 border-2 border-emerald-700';
+          statusEl.textContent = `✅ Photo check passed (${qa.width}×${qa.height}, Sharpness: ${qa.blur_score}, Brightness: ${qa.brightness_score}).`;
+          submitBtn.classList.remove('hidden');
+        }
+      } catch (err) {
+        statusEl.className = 'rounded-2xl p-3 font-semibold text-sm bg-amber-50 text-amber-950 border-2 border-amber-700';
+        statusEl.textContent = '⚠️ ' + err.message;
+      }
+    });
+
+    async function submitPatientScreening() {
+      const file = document.getElementById('pat-file-input').files[0];
+      if (!file) return;
+      const progWrap = document.getElementById('pat-progress-wrap');
+      const progBar = document.getElementById('pat-progress-bar');
+      const progText = document.getElementById('pat-progress-text');
+      progWrap.classList.remove('hidden');
+      progBar.style.width = '35%';
+      progText.textContent = 'Compressing, encrypting, and analyzing...';
+
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('body_part', document.getElementById('pat-body-part').value);
+      fd.append('demo_mode', document.getElementById('pat-demo-toggle').checked ? 'true' : 'false');
+
+      try {
+        const res = await apiFetch('/api/screenings/analyze', { method: 'POST', body: fd });
+        progBar.style.width = '100%';
+        progText.textContent = 'Saved securely!';
+        state.lastResult = res;
+        renderResultCard('pat-result-card', res, true);
+        showPatientScreen('result');
+      } catch (err) {
+        progWrap.classList.add('hidden');
+        const statusEl = document.getElementById('pat-quality-status');
+        statusEl.className = 'rounded-2xl p-3 font-semibold text-sm bg-amber-50 text-amber-950 border-2 border-amber-700';
+        statusEl.textContent = '⚠️ ' + err.message;
+      }
+    }
+
+    function renderResultCard(containerId, res, showImages = true) {
+      const app = state.locale?.app || {};
+      const isDef = res.prediction_label === 'likely_deficient';
+      const confPct = (res.confidence_score * 100).toFixed(1);
+      const lowConf = res.confidence_score < 0.60 || !res.quality_passed;
+      const explanation = isDef
+        ? (app.explain_deficient || 'Visual signs similar to anaemia/pallor were noticed. Only a blood test can confirm.')
+        : (app.explain_normal || "No strong pallor seen. Note: 'Normal' does NOT guarantee you are healthy—consult a doctor if unwell.");
+
+      let html = '';
+      if (res.is_demo) {
+        html += `<div class="rounded-2xl bg-amber-50 border-2 border-amber-700 p-3 text-amber-950 font-bold text-sm">🧪 ${escapeHtml(res.demo_banner || 'DEMO ONLY, not real predictions')}</div>`;
+      }
+      if (lowConf) {
+        html += `<div class="rounded-2xl bg-amber-50 border-2 border-amber-700 p-3 text-amber-950 font-bold text-sm">🔄 ${escapeHtml(app.low_conf_retake || 'Low confidence. Please retake a clear photo.')}</div>`;
+      }
+
+      // Calm Amber for Caution, Calm Green for Normal (NEVER red)
+      if (isDef) {
+        html += `<div class="rounded-2xl bg-amber-50 border-2 border-amber-700 p-4 text-amber-950 font-extrabold">⚠️ Likely Deficient (${escapeHtml(res.body_part)}) — Confidence: ${confPct}%</div>`;
+      } else {
+        html += `<div class="rounded-2xl bg-emerald-50 border-2 border-emerald-700 p-4 text-emerald-950 font-extrabold">✅ Normal (${escapeHtml(res.body_part)}) — Confidence: ${confPct}%</div>`;
+      }
+
+      html += `<p class="text-base text-slate-800">${escapeHtml(explanation)}</p>`;
+      html += `<div class="rounded-2xl bg-teal-50 border-2 border-teal-700 p-3 text-teal-950 font-semibold text-sm">🩺 ${escapeHtml(res.disclaimer)}</div>`;
+      if (res.delete_after) {
+        html += `<div class="text-xs font-semibold text-slate-600">Scheduled deletion date: ${escapeHtml(res.delete_after)}</div>`;
+      }
+      if (showImages && res.image_data_url) {
+        html += `<div class="grid grid-cols-2 gap-3">
+          <div><img src="${res.image_data_url}" alt="Uploaded photo" class="w-full rounded-2xl border border-teal-200"/><div class="text-xs text-center text-slate-600 mt-1">Uploaded Photo</div></div>
+          ${res.gradcam_data_url ? `<div><img src="${res.gradcam_data_url}" alt="Grad-CAM map" class="w-full rounded-2xl border border-teal-200"/><div class="text-xs text-center text-slate-600 mt-1">Grad-CAM Focus</div></div>` : ''}
+        </div>`;
+      }
+      document.getElementById(containerId).innerHTML = html;
+    }
+
+    function speakCurrentResult() {
+      if (!state.lastResult || !('speechSynthesis' in window)) return;
+      const app = state.locale?.app || {};
+      const isDef = state.lastResult.prediction_label === 'likely_deficient';
+      const exp = isDef ? (app.explain_deficient || '') : (app.explain_normal || '');
+      const text = `${exp} ${app.disclaimer || ''}`;
+      const langMap = { en: 'en-IN', kn: 'kn-IN', hi: 'hi-IN', te: 'te-IN' };
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = langMap[state.lang] || 'en-IN';
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    }
+
+    function toggleFindDoctor() {
+      document.getElementById('pat-find-doctor-info').classList.toggle('hidden');
+    }
+
+    async function openPatientHistory() {
+      showPatientScreen('history');
+      const listEl = document.getElementById('pat-history-list');
+      const reports = await apiFetch('/api/patients/me/reports');
+      if (!reports.length) {
+        listEl.innerHTML = '<div class="text-sm text-slate-600">No screening results saved yet.</div>';
+        return;
+      }
+      listEl.innerHTML = reports.map((r) => `
+        <div class="rounded-2xl bg-white border border-teal-200 p-4 flex flex-col gap-2">
+          <div class="flex justify-between items-center font-bold text-sm">
+            <span>#${r.id} ${r.model_name === 'DEMO_ONLY_SYNTHETIC' ? '[DEMO ONLY] ' : ''}• ${escapeHtml(r.body_part)}</span>
+            <span class="${r.prediction_label === 'likely_deficient' ? 'text-amber-800' : 'text-emerald-800'}">
+              ${r.prediction_label === 'likely_deficient' ? '⚠️ Likely Deficient' : '✅ Normal'} (${(r.confidence_score * 100).toFixed(0)}%)
+            </span>
+          </div>
+          <div class="text-xs text-slate-600">Case: ${escapeHtml(r.case_status)} ${r.delete_after ? '• Delete after: ' + escapeHtml(r.delete_after) : ''}</div>
+          ${r.doctor_notes ? `<div class="text-xs bg-teal-50 p-2 rounded-xl font-semibold text-teal-900">🩺 ${escapeHtml(r.doctor_notes)}</div>` : ''}
+          <button onclick="openEncryptedReport(${r.id})" class="touch-target bg-teal-50 border border-teal-700 text-teal-900 font-bold rounded-xl text-sm cursor-pointer">Open Full Result</button>
+        </div>
+      `).join('');
+    }
+
+    async function openEncryptedReport(reportId) {
+      const full = await apiFetch(`/api/reports/${reportId}`);
+      state.lastResult = full;
+      renderResultCard('pat-result-card', full, true);
+      showPatientScreen('result');
+    }
+
+    async function confirmPatientDeletion() {
+      const out = document.getElementById('pat-del-status');
+      try {
+        const res = await apiFetch('/api/patients/me/request-deletion', { method: 'POST' });
+        out.className = 'text-sm font-bold text-amber-900';
+        out.textContent = `Deletion requested (${res.deletion_requested_at}). Your records and images will be permanently purged in the next cleanup run.`;
+      } catch (err) {
+        out.className = 'text-sm font-bold text-amber-900';
+        out.textContent = err.message;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Doctor Workspace
+    // -----------------------------------------------------------------------
+    async function initDoctorWorkspace() {
+      const exp = state.user.doctor_expiry;
+      const banner = document.getElementById('doc-expiry-banner');
+      if (exp) {
+        const warn = exp.days_left <= 30;
+        banner.className = warn
+          ? 'rounded-2xl p-4 font-semibold text-sm bg-amber-50 border-2 border-amber-700 text-amber-950'
+          : 'rounded-2xl p-4 font-semibold text-sm bg-teal-50 border-2 border-teal-700 text-teal-950';
+        banner.textContent = warn
+          ? `⏳ Account Expiry Reminder: Your doctor account (${exp.council_reg_number}) expires in ${exp.days_left} day(s) on ${exp.expires_on_date}. Visit Verification Admin in person.`
+          : `✅ Verified Doctor (${exp.council_reg_number}) — Valid until ${exp.expires_on_date} (${exp.days_left} days left).`;
+      }
+
+      const patients = await apiFetch('/api/doctor/patients');
+      const sel = document.getElementById('doc-patient-select');
+      if (!patients.length) {
+        sel.innerHTML = '<option value="">No assigned patients</option>';
+        document.getElementById('doc-reports-list').innerHTML = '';
+        return;
+      }
+      sel.innerHTML = patients.map((p) => `<option value="${p.patient_id}">${escapeHtml(p.full_name)} (${escapeHtml(p.patient_code)})</option>`).join('');
+      await loadDoctorPatientReports();
+    }
+
+    async function loadDoctorPatientReports() {
+      const pid = document.getElementById('doc-patient-select').value;
+      if (!pid) return;
+      state.docReports = await apiFetch(`/api/doctor/patients/${pid}/reports`);
+      const list = document.getElementById('doc-reports-list');
+      if (!state.docReports.length) {
+        list.innerHTML = '<div class="text-sm text-slate-600">No reports yet for this patient.</div>';
+        return;
+      }
+      list.innerHTML = state.docReports.map((r) => `
+        <button onclick="openDoctorReport(${r.id})" class="touch-target text-left px-4 py-2 rounded-2xl bg-white border border-teal-200 hover:border-teal-700 font-semibold text-sm cursor-pointer">
+          Report #${r.id} • ${escapeHtml(r.prediction_label)} (${(r.confidence_score * 100).toFixed(0)}%) • ${escapeHtml(r.case_status)}
+        </button>
+      `).join('');
+    }
+
+    async function openDoctorReport(reportId) {
+      state.selectedDocReport = await apiFetch(`/api/reports/${reportId}`);
+      renderSelectedDoctorReport();
+    }
+
+    function renderSelectedDoctorReport() {
+      const r = state.selectedDocReport;
+      if (!r) return;
+      const showCam = document.getElementById('doc-gradcam-toggle').checked;
+      const box = document.getElementById('doc-report-detail');
+      box.innerHTML = `<div id="doc-res-inner" class="flex flex-col gap-3"></div>
+        <div class="pt-3 border-t border-teal-100 flex flex-col gap-2">
+          <input id="doc-note-input" type="text" value="${escapeHtml(r.doctor_notes || '')}" placeholder="Clinical follow-up note (advise blood test)..." class="touch-target px-3 rounded-xl border-2 border-teal-200" />
+          <button onclick="saveDoctorNote(${r.report_id})" class="touch-target btn-teal font-bold rounded-xl cursor-pointer">Save Clinical Note</button>
+          ${r.case_status === 'open' ? `
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pt-1">
+              <input id="doc-close-chk" type="checkbox" class="w-4 h-4" onchange="document.getElementById('doc-close-btn').disabled = !this.checked" />
+              <span>Confirm closing case (starts 180-day retention countdown)</span>
+            </label>
+            <button id="doc-close-btn" disabled onclick="doctorCloseCase(${r.report_id})" class="touch-target btn-amber font-bold rounded-xl cursor-pointer disabled:opacity-40">Close Case</button>
+          ` : ''}
+        </div>`;
+      renderResultCard('doc-res-inner', r, true);
+      if (!showCam) {
+        const imgs = box.querySelectorAll('img');
+        if (imgs[1]) imgs[1].parentElement.classList.add('hidden');
+      }
+    }
+
+    async function saveDoctorNote(reportId) {
+      const note = document.getElementById('doc-note-input').value;
+      await apiFetch(`/api/doctor/reports/${reportId}/note`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note_text: note }),
+      });
+      await openDoctorReport(reportId);
+    }
+
+    async function doctorCloseCase(reportId) {
+      await apiFetch(`/api/cases/${reportId}/close`, { method: 'POST' });
+      await loadDoctorPatientReports();
+      await openDoctorReport(reportId);
+    }
+
+    // -----------------------------------------------------------------------
+    // Admin Workspace (Counts-Only Dashboard — Zero Medical Images)
+    // -----------------------------------------------------------------------
+    async function initAdminWorkspace() {
+      const ov = await apiFetch('/api/admin/overview');
+      document.getElementById('admin-counts-grid').innerHTML = `
+        <div class="rounded-2xl bg-white p-4 border border-teal-200"><div class="text-xs font-bold text-slate-500">Active Doctors</div><div class="font-display font-extrabold text-2xl">${ov.active_doctors_count}</div></div>
+        <div class="rounded-2xl bg-white p-4 border border-amber-300"><div class="text-xs font-bold text-slate-500">Expiring / Locked</div><div class="font-display font-extrabold text-2xl">${ov.expiring_or_expired_doctors_count}</div></div>
+        <div class="rounded-2xl bg-white p-4 border border-teal-200"><div class="text-xs font-bold text-slate-500">Patients</div><div class="font-display font-extrabold text-2xl">${ov.registered_patients_count}</div></div>
+        <div class="rounded-2xl bg-white p-4 border border-amber-300"><div class="text-xs font-bold text-slate-500">Due Deletion</div><div class="font-display font-extrabold text-2xl">${ov.cases_due_deletion_count}</div></div>
+      `;
+
+      const sub = state.user.admin_subrole;
+      const tabs = sub === 'verification_admin'
+        ? [['doctors', '🩺 Doctors & Renewal'], ['assign', '🔗 Assignments'], ['review', '📅 6-Month Review'], ['audit', '📜 Audit Log']]
+        : [['review', '📅 6-Month Review'], ['cleanup', '🧹 Retention & Cleanup'], ['assign', '🔗 Assignments'], ['audit', '📜 Audit Log']];
+
+      document.getElementById('admin-tab-buttons').innerHTML = tabs.map(([id, label]) =>
+        `<button onclick="loadAdminTab('${id}')" class="touch-target px-4 rounded-xl bg-white border-2 border-teal-700 text-teal-900 font-bold text-sm cursor-pointer">${label}</button>`
+      ).join('');
+      await loadAdminTab(tabs[0][0]);
+    }
+
+    async function loadAdminTab(tab) {
+      const box = document.getElementById('admin-tab-content');
+      if (tab === 'doctors') {
+        const docs = await apiFetch('/api/admin/doctors');
+        box.innerHTML = `
+          <h4 class="font-bold text-lg mb-3">Create Physically Verified Doctor</h4>
+          <form id="adm-doc-form" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
+            <input id="ad-name" required placeholder="Doctor Full Name" class="touch-target px-3 rounded-xl border-2 border-teal-200" />
+            <input id="ad-reg" required placeholder="Council Reg # (e.g. KMC-45210)" class="touch-target px-3 rounded-xl border-2 border-teal-200" />
+            <input id="ad-email" placeholder="Doctor Email" class="touch-target px-3 rounded-xl border-2 border-teal-200" />
+            <input id="ad-phone" placeholder="Phone (optional)" class="touch-target px-3 rounded-xl border-2 border-teal-200" />
+            <button type="submit" class="touch-target btn-teal font-bold rounded-xl sm:col-span-2 cursor-pointer">Verify &amp; Create Doctor</button>
+          </form>
+          <div id="adm-doc-res" class="mb-4 text-sm font-bold"></div>
+          <h4 class="font-bold text-lg mb-2">Doctors (${docs.length})</h4>
+          <div class="flex flex-col gap-2">${docs.map((d) => `
+            <div class="p-3 rounded-xl bg-teal-50/60 border border-teal-200 flex flex-wrap justify-between items-center gap-2 text-sm">
+              <span><b>${escapeHtml(d.full_name)}</b> (${escapeHtml(d.council_reg_number)}) • Expires: ${escapeHtml(d.expires_on || '')} • ${d.is_locked ? '🔒 Locked' : '✅ Active'}</span>
+              <button onclick="renewDoc(${d.id})" class="px-3 py-2 rounded-xl bg-white border border-teal-700 font-bold text-teal-900 cursor-pointer">Renew +6 Mo</button>
+            </div>`).join('')}</div>`;
+        document.getElementById('adm-doc-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const out = document.getElementById('adm-doc-res');
+          try {
+            const res = await apiFetch('/api/admin/doctors', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                full_name: document.getElementById('ad-name').value,
+                council_reg_number: document.getElementById('ad-reg').value,
+                email: document.getElementById('ad-email').value || null,
+                phone: document.getElementById('ad-phone').value || null,
+              }),
+            });
+            out.className = 'mb-4 p-3 rounded-xl bg-amber-50 border-2 border-amber-700 text-amber-950 font-bold text-sm';
+            out.textContent = `Doctor #${res.doctor_user_id} created! One-time temp password: ${res.temporary_password}`;
+            await initAdminWorkspace();
+          } catch (err) {
+            out.className = 'mb-4 text-sm font-bold text-amber-900';
+            out.textContent = err.message;
+          }
+        });
+      } else if (tab === 'assign') {
+        const [docs, pats, assigns] = await Promise.all([
+          apiFetch('/api/admin/doctors'),
+          apiFetch('/api/admin/patients'),
+          apiFetch('/api/admin/assignments'),
+        ]);
+        const activeDocs = docs.filter((d) => !d.is_locked && d.is_active);
+        box.innerHTML = `
+          <h4 class="font-bold text-lg mb-3">Assign Doctor to Patient</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+            <select id="as-doc" class="touch-target px-3 rounded-xl border-2 border-teal-200">${activeDocs.map((d) => `<option value="${d.id}">${escapeHtml(d.full_name)}</option>`).join('')}</select>
+            <select id="as-pat" class="touch-target px-3 rounded-xl border-2 border-teal-200">${pats.map((p) => `<option value="${p.patient_id}">${escapeHtml(p.patient_code)} - ${escapeHtml(p.full_name)}</option>`).join('')}</select>
+          </div>
+          <button onclick="assignDoc()" class="touch-target btn-teal font-bold px-5 rounded-xl mb-4 cursor-pointer">Assign Doctor</button>
+          <div class="text-sm flex flex-col gap-1">${assigns.map((a) => `<div>• ${escapeHtml(a.doctor_name)} → ${escapeHtml(a.patient_code)} (${a.is_active ? 'Active' : 'Inactive'})</div>`).join('')}</div>`;
+      } else if (tab === 'review') {
+        const ov = await apiFetch('/api/admin/overview');
+        box.innerHTML = `
+          <h4 class="font-bold text-lg mb-2">6-Month System &amp; Compliance Review</h4>
+          <p class="text-sm text-slate-700 mb-3">Anonymised aggregate counts (zero PII): ${ov.anonymised_stats.length ? ov.anonymised_stats.map((s) => `${escapeHtml(s.body_part)}: ${s.total_screenings} (${s.percent_deficient}% likely deficient)`).join(' | ') : 'No real screenings yet'}</p>
+          <div class="flex gap-2 mb-3">
+            <input id="rev-notes" placeholder="Review notes..." class="touch-target flex-1 px-3 rounded-xl border-2 border-teal-200" />
+            <button onclick="saveAdminReview()" class="touch-target btn-teal font-bold px-4 rounded-xl cursor-pointer">Log Review</button>
+          </div>
+          <div class="text-xs text-slate-600">${ov.past_reviews.map((r) => `<div>• ${escapeHtml(r.reviewed_at)} — ${escapeHtml(r.notes || 'Completed')}</div>`).join('')}</div>`;
+      } else if (tab === 'cleanup') {
+        box.innerHTML = `
+          <h4 class="font-bold text-lg mb-2">Retention &amp; Daily Cleanup Job</h4>
+          <p class="text-sm text-amber-950 bg-amber-50 border border-amber-700 rounded-xl p-3 mb-3">Locks expired doctors, sends 30-day notices, and hard-deletes expired DB rows + encrypted images.</p>
+          <label class="flex items-center gap-2 text-sm font-semibold mb-3 cursor-pointer">
+            <input id="adm-clean-chk" type="checkbox" class="w-5 h-5" onchange="document.getElementById('adm-clean-btn').disabled = !this.checked" />
+            <span>Confirm running daily retention cleanup now</span>
+          </label>
+          <button id="adm-clean-btn" disabled onclick="runAdminCleanup()" class="touch-target btn-teal font-bold px-5 rounded-xl cursor-pointer disabled:opacity-40">🧹 Run Cleanup</button>
+          <pre id="adm-clean-out" class="mt-3 text-xs bg-slate-100 p-3 rounded-xl"></pre>`;
+      } else if (tab === 'audit') {
+        const logs = await apiFetch('/api/admin/audit-logs?limit=50');
+        box.innerHTML = `<h4 class="font-bold text-lg mb-3">Audit Log (IDs Only — Zero PII)</h4>
+          <div class="max-h-72 overflow-y-auto text-xs flex flex-col gap-1.5">${logs.map((l) =>
+            `<div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><b>${escapeHtml(l.action)}</b> • ${escapeHtml(l.actor_role)} • target=${escapeHtml(l.target_table || '-')}#${escapeHtml(l.target_record_id ?? '-')} • ${escapeHtml(l.created_at)}</div>`
+          ).join('')}</div>`;
+      }
+    }
+
+    async function renewDoc(docId) {
+      await apiFetch(`/api/admin/doctors/${docId}/renew`, { method: 'POST' });
+      await loadAdminTab('doctors');
+    }
+    async function assignDoc() {
+      await apiFetch('/api/admin/assignments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          doctor_user_id: parseInt(document.getElementById('as-doc').value, 10),
+          patient_id: parseInt(document.getElementById('as-pat').value, 10),
+        }),
+      });
+      await loadAdminTab('assign');
+    }
+    async function saveAdminReview() {
+      await apiFetch('/api/admin/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes: document.getElementById('rev-notes').value }),
+      });
+      await loadAdminTab('review');
+    }
+    async function runAdminCleanup() {
+      const res = await apiFetch('/api/admin/cleanup', { method: 'POST' });
+      document.getElementById('adm-clean-out').textContent = JSON.stringify(res, null, 2);
+    }
+
+    // -----------------------------------------------------------------------
+    // Multilingual Hybrid Chatbot
+    // -----------------------------------------------------------------------
+    async function loadChatbot() {
+      const data = await apiFetch(`/api/chatbot/history?language=${state.lang}&chat_session_id=${state.chatSessionId}`);
+      document.getElementById('chat-guided-buttons').innerHTML = data.guided_buttons.map((b) =>
+        `<button onclick="sendGuided('${escapeHtml(b.key)}')" class="touch-target px-3 py-2 rounded-xl bg-white border border-teal-700 text-teal-900 font-semibold text-sm cursor-pointer">${escapeHtml(b.label)}</button>`
+      ).join('');
+
+      const box = document.getElementById('chat-history-box');
+      if (!data.history.length) {
+        box.innerHTML = '<div class="text-sm text-slate-600">Tap a guided button above or ask a question below.</div>';
+      } else {
+        box.innerHTML = data.history.map((h) => `
+          <div class="p-3 rounded-2xl text-sm ${h.role === 'user' ? 'bg-teal-700 text-white self-end max-w-[85%]' : 'bg-teal-50 text-slate-900 border border-teal-200 self-start max-w-[90%]'}">
+            ${escapeHtml(h.message_text)}
+          </div>
+        `).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    async function sendGuided(topicKey) {
+      await apiFetch('/api/chatbot/guided', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic_key: topicKey, language: state.lang, chat_session_id: state.chatSessionId }),
+      });
+      await loadChatbot();
+    }
+
+    async function escalateChat() {
+      await apiFetch('/api/chatbot/escalate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: state.lang, chat_session_id: state.chatSessionId }),
+      });
+      await loadChatbot();
+    }
+
+    document.getElementById('chat-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = '';
+      await apiFetch('/api/chatbot/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg, language: state.lang, chat_session_id: state.chatSessionId }),
+      });
+      await loadChatbot();
+    });
+
+    // -----------------------------------------------------------------------
+    // 3D Parallax, Video Controls, Three.js Scene & Calm Teal ECG Wave
+    // -----------------------------------------------------------------------
+    const bgVideo = document.getElementById('bg-video');
+    document.getElementById('video-file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      bgVideo.src = URL.createObjectURL(file);
+      bgVideo.style.opacity = '1';
+      bgVideo.play().catch(() => {});
+      document.getElementById('load-video-label').textContent = 'Video ✓';
+    });
+    bgVideo.addEventListener('error', () => { bgVideo.style.opacity = '0'; });
+    document.getElementById('toggle-video-btn').addEventListener('click', () => {
+      if (bgVideo.paused) bgVideo.play().catch(() => {}); else bgVideo.pause();
+    });
+    document.getElementById('blur-slider').addEventListener('input', (e) => {
+      bgVideo.style.filter = `blur(${e.target.value}px)`;
+      document.getElementById('blur-label').textContent = `${e.target.value}px`;
+    });
+    document.getElementById('dim-slider').addEventListener('input', (e) => {
+      const alpha = (e.target.value / 100).toFixed(2);
+      document.getElementById('dim-label').textContent = `${e.target.value}%`;
+      document.getElementById('video-scrim').style.background =
+        `linear-gradient(180deg, rgba(244,250,249,${alpha}) 0%, rgba(255,255,255,${alpha}) 50%, rgba(230,244,241,${alpha}) 100%)`;
+    });
+
+    const heroBox = document.getElementById('hero-parallax-box');
+    document.addEventListener('mousemove', (e) => {
+      const nx = (e.clientX / window.innerWidth) - 0.5;
+      const ny = (e.clientY / window.innerHeight) - 0.5;
+      if (heroBox) heroBox.style.transform = `rotateY(${nx * 5}deg) rotateX(${-ny * 4}deg)`;
+    });
+    document.querySelectorAll('.tilt-card').forEach((card) => {
+      const maxTilt = parseFloat(card.getAttribute('data-tilt-max')) || 12;
+      card.addEventListener('mousemove', (e) => {
+        const r = card.getBoundingClientRect();
+        const rotX = -((e.clientY - r.top - r.height / 2) / (r.height / 2)) * maxTilt;
+        const rotY = ((e.clientX - r.left - r.width / 2) / (r.width / 2)) * maxTilt;
+        card.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg) scale3d(1.02,1.02,1.02)`;
+      });
+      card.addEventListener('mouseleave', () => { card.style.transform = 'rotateX(0) rotateY(0) scale3d(1,1,1)'; });
+    });
+
+    function initThreeScene() {
+      if (typeof THREE === 'undefined') return;
+      const canvas = document.getElementById('three-canvas');
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.z = 16;
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+      const dLight = new THREE.DirectionalLight(0x38bdf8, 0.8);
+      dLight.position.set(10, 12, 10);
+      scene.add(dLight);
+
+      const items = [];
+      const colors = [0x0f766e, 0x10b981, 0x38bdf8, 0x14b8a6];
+      for (let i = 0; i < 20; i++) {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.25, transparent: true, opacity: 0.72 });
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.95, 0.2), mat), new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.2), mat));
+        const s = 0.45 + Math.random() * 0.5;
+        g.scale.set(s, s, s);
+        g.position.set((Math.random() - 0.5) * 28, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 10);
+        scene.add(g);
+        items.push({ mesh: g, rx: (Math.random() - 0.5) * 0.01, ry: (Math.random() - 0.5) * 0.012, phase: Math.random() * 6.28 });
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+      const clock = new THREE.Clock();
+      (function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        items.forEach((it) => {
+          it.mesh.position.y += Math.sin(t * 1.1 + it.phase) * 0.007;
+          it.mesh.rotation.x += it.rx;
+          it.mesh.rotation.y += it.ry;
+        });
+        renderer.render(scene, camera);
+      })();
+    }
+
+    function initECGVisualizer() {
+      const canvas = document.getElementById('ecg-canvas');
+      const ctx = canvas.getContext('2d');
+      function resize() {
+        const r = canvas.parentElement.getBoundingClientRect();
+        canvas.width = r.width * window.devicePixelRatio;
+        canvas.height = r.height * window.devicePixelRatio;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+      let offset = 0, boost = 0;
+      document.getElementById('pulse-boost-btn').addEventListener('click', () => { boost = 1.5; });
+      (function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const mid = canvas.height / 2;
+        ctx.beginPath();
+        ctx.strokeStyle = '#0f766e';
+        ctx.lineWidth = 3 * window.devicePixelRatio;
+        ctx.lineCap = 'round';
+        for (let x = 0; x < canvas.width; x += 3) {
+          const p = ((x + offset) % 240) / 240;
+          let y = 0;
+          if (p > 0.38 && p < 0.42) y = -0.18;
+          else if (p >= 0.42 && p < 0.45) y = 0.22;
+          else if (p >= 0.45 && p < 0.49) y = -0.78 - boost * 0.12;
+          else if (p >= 0.49 && p < 0.53) y = 0.42;
+          else if (p >= 0.56 && p < 0.62) y = -0.2;
+          const py = mid + y * (canvas.height * 0.42);
+          if (x === 0) ctx.moveTo(x, py); else ctx.lineTo(x, py);
+        }
+        ctx.stroke();
+        offset += 2.4 + boost * 3.0;
+        boost *= 0.96;
+        requestAnimationFrame(draw);
+      })();
+    }
+
+    let pendingSupabaseToken = '';
+
+    async function startGoogleOAuth() {
+      try {
+        const res = await apiFetch(`/api/auth/supabase/google-url?redirect_to=${encodeURIComponent(window.location.origin + '/')}`);
+        if (res.url) window.location.href = res.url;
+      } catch (err) {
+        setAuthBoxStatus('login-status', '⚠️ ' + err.message, false);
+      }
+    }
+
+    async function handleSupabaseOAuthHash() {
+      if (!window.location.hash || !window.location.hash.includes('access_token=')) return;
+      const hashParams = new URLSearchParams(window.location.hash.slice(1));
+      const token = hashParams.get('access_token');
+      if (!token) return;
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      try {
+        const res = await apiFetch('/api/auth/supabase/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ access_token: token }),
+        });
+        if (res.status === 'authenticated' && res.user) {
+          state.user = res.user;
+          closeAuthModal();
+          await renderAuthenticatedWorkspace();
+          return;
+        }
+        if (res.status === 'needs_consent') {
+          pendingSupabaseToken = token;
+          document.getElementById('oauth-name').value = res.full_name || '';
+          document.getElementById('oauth-user-note').textContent = `Signed in via Google (${res.email || res.phone || ''}). Please accept consent to continue.`;
+          openAuthModal('oauth_consent');
+        }
+      } catch (err) {
+        openAuthModal('login');
+        setAuthBoxStatus('login-status', '⚠️ ' + err.message, false);
+      }
+    }
+
+    document.getElementById('oauth-consent-panel')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        state.user = await apiFetch('/api/auth/supabase/complete-oauth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            access_token: pendingSupabaseToken,
+            full_name: document.getElementById('oauth-name').value,
+            consent_screening: document.getElementById('oauth-consent-screen').checked,
+            consent_training_images: document.getElementById('oauth-consent-train').checked,
+            preferred_language: state.lang,
+          }),
+        });
+        pendingSupabaseToken = '';
+        closeAuthModal();
+        await renderAuthenticatedWorkspace();
+      } catch (err) {
+        setAuthBoxStatus('oauth-consent-status', '⚠️ ' + err.message, false);
+      }
+    });
+
+    // Boot Application
+    window.onload = async function () {
+      initThreeScene();
+      initECGVisualizer();
+      state.config = await apiFetch('/api/config');
+      const authBadge = document.getElementById('auth-provider-badge');
+      if (authBadge) {
+        authBadge.textContent = state.config.auth_mode === 'supabase'
+          ? 'Auth Provider: Supabase Connected'
+          : 'Auth Provider: Local Fallback (add SUPABASE_URL & SUPABASE_ANON_KEY in .env to enable Supabase)';
+      }
+      if (state.config.supabase_google_oauth_enabled) {
+        document.getElementById('google-oauth-btn')?.classList.remove('hidden');
+      }
+      const savedLang = localStorage.getItem('vitascan_lang') || 'en';
+      await setLanguage(savedLang);
+      document.getElementById('pipeline-status-text').textContent =
+        state.config.trained_models?.eyelid ? 'Trained Eyelid CNN Active' : 'Demo Mode Ready (Train CNN for Clinical Run)';
+      await handleSupabaseOAuthHash();
+      if (state.user) return;
+      try {
+        state.user = await apiFetch('/api/auth/me');
+        await renderAuthenticatedWorkspace();
+      } catch {
+        renderGuestWorkspace();
+      }
+    };
+  </script>
+</body>
 </html>

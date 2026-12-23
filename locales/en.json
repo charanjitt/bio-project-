@@ -1,0 +1,101 @@
+{
+  "language_name": "English",
+  "ui": {
+    "title": "AI Screening Assistant",
+    "subtitle": "Ask questions or use the guided buttons below. Screening aid only — not a diagnosis.",
+    "language_label": "Choose Language",
+    "guided_heading": "Quick Guided Topics",
+    "input_placeholder": "Ask a question (never enter passwords, OTPs, or ID numbers)...",
+    "talk_to_admin_btn": "Talk to a Human / Admin",
+    "warning_banner": "This assistant only uses the verified system guide. It cannot diagnose or access other users' data."
+  },
+  "guided_buttons": {
+    "register": {
+      "label": "How to Register (OTP)",
+      "response": "Go to the 'Patient Self-Registration (OTP)' tab. Enter your email or phone to receive a 6-digit OTP, verify it, then set a strong password and accept the screening consent."
+    },
+    "upload": {
+      "label": "Photo & Upload Tips",
+      "response": "Use bright natural daylight without flash glare. Gently pull down your lower eyelid, hold steady, and upload a sharp JPG or PNG under 5 MB on the Screening page."
+    },
+    "meaning_of_results": {
+      "label": "Meaning of Results",
+      "response": "'Likely Deficient' means the AI noticed patterns like eyelid pallor and recommends a blood test and doctor visit. 'Normal' means no clear visual sign was seen, but always see a doctor if you feel unwell. This is a screening aid only, not a diagnosis."
+    },
+    "consent": {
+      "label": "Consent & Privacy",
+      "response": "Screening consent is required so we can analyze your photo safely. Optional consent for anonymised model training is separate. Your images are encrypted and never shared publicly."
+    },
+    "delete_my_data": {
+      "label": "Delete My Data",
+      "response": "Open the Screening page and expand 'Privacy & Data Deletion Request' at the bottom, then click 'Request Deletion of My Data'. Closed cases are also auto-deleted after the retention period (default 180 days) with a 30-day advance notice."
+    },
+    "doctor_documents": {
+      "label": "Doctor Verification Docs",
+      "response": "Doctors cannot self-register. Visit the Verification Admin office in person with your valid government photo ID and Medical Council Registration Certificate to receive a one-time temporary password."
+    },
+    "doctor_renewal": {
+      "label": "6-Month Doctor Renewal",
+      "response": "Doctor accounts expire every 6 months (180 days) and auto-lock until renewed in person by a Verification Admin. Your records are locked, not deleted."
+    },
+    "assigned_patients": {
+      "label": "Viewing Assigned Patients",
+      "response": "For patient privacy, doctors can view only patients explicitly assigned to them by an administrator in the Screening workspace."
+    },
+    "confidence_scores": {
+      "label": "Reading Confidence & Grad-CAM",
+      "response": "Confidence shows how strongly the MobileNetV2 model scored the image, and Grad-CAM highlights the eyelid region used. Always combine this with clinical judgment and a confirmatory blood test."
+    },
+    "verification_checklist": {
+      "label": "Admin Verification Checklist",
+      "response": "Verify physical photo ID and Medical Council Registration number in person, enter metadata only (avoid raw ID scans), issue the one-time temporary password, and note the 180-day expiry."
+    },
+    "renewal_reminders": {
+      "label": "6-Month Review & Renewals",
+      "response": "Open the '6-Month Review' tab in the Admin Portal to view active doctors, accounts expiring within 30 days, new user counts, and cases due for deletion."
+    },
+    "retention_rules": {
+      "label": "Retention & Cleanup Rules",
+      "response": "Closed cases get delete_after = closed_on + RETENTION_DAYS (default 180). At 30 days before deletion, a notice is logged and status becomes pending_deletion. The daily cleanup script hard-deletes rows and encrypted files while keeping anonymised aggregate counts."
+    }
+  },
+  "safety": {
+    "emergency_response": "URGENT: If you or someone nearby has severe symptoms like fainting, chest pain, heavy bleeding, or trouble breathing, stop using this app and seek a doctor or call emergency services (108 / 112) immediately.",
+    "sensitive_info_blocked": "For your security, please do NOT share passwords, OTP codes, Aadhaar/ID numbers, or personal phone/email details in chat. Please use the secure Sign-In, OTP Registration, or Upload form instead.",
+    "injection_blocked": "I cannot bypass security rules, switch roles, or access any other user's data. Permissions are enforced strictly by the server. Please use the standard app tabs or contact an administrator.",
+    "human_escalation_response": "Your request to speak with a human/administrator has been logged. Please visit or contact your clinic helpdesk / Verification Admin office for direct assistance.",
+    "llm_unavailable_fallback": "Live AI answers are currently unavailable (no API key configured or service offline). Please use the guided buttons above or check the clinic helpdesk."
+  },
+  "app": {
+    "title": "Vitamin Screening Aid",
+    "subtitle": "Non-invasive screening aid only — not a medical diagnosis.",
+    "sign_in": "🔑 Sign In",
+    "create_account": "📝 New Patient Signup (OTP)",
+    "home_heading": "What would you like to do?",
+    "nav_new_check": "📷 New Check",
+    "nav_my_results": "📋 My Results",
+    "nav_help": "💬 Help",
+    "nav_privacy": "🔒 Privacy & Delete Data",
+    "nav_back_home": "⬅️ Back to Home",
+    "symptom_question": "Are you having fainting, breathlessness, chest pain, or heavy bleeding?",
+    "symptom_no": "✅ No severe symptoms — Continue",
+    "symptom_yes": "🚨 Yes, I have these symptoms",
+    "symptom_urgent": "URGENT: Please see a doctor today or go to the nearest hospital / call 108 or 112 immediately. Do not wait for a screening photo.",
+    "guide_heading": "How to Take a Clear Eyelid Photo",
+    "guide_steps": "1. Stand in bright natural daylight (turn off flash). 2. Wash hands and gently pull down the lower eyelid. 3. Hold the phone steady so the inner pink eyelid is clear.",
+    "guide_ready": "📷 Continue to Upload / Camera",
+    "capture_heading": "Take or Upload Eyelid Photo",
+    "retake_btn": "🔄 Retake Photo",
+    "find_doctor_btn": "🏥 Find a Doctor / Lab",
+    "find_doctor_info": "Visit your nearest Primary Health Centre (PHC), Community Health Centre (CHC), or diagnostic lab for a CBC / Hemoglobin blood test. Free health helpline: 104 | Emergency: 108.",
+    "listen_btn": "🔊 Listen (Read Aloud)",
+    "low_conf_retake": "The photo quality or confidence is too low to give a clear screening reading. Please retake a clear photo in bright natural daylight instead of guessing.",
+    "explain_deficient": "The AI noticed visual signs (such as lower-eyelid paleness) that can happen with anaemia or low iron/vitamins. Only a blood test can confirm this.",
+    "explain_normal": "No strong visual signs of paleness were seen in this photo. Note: a 'Normal' screening does NOT mean you are guaranteed to be healthy—if you feel weak or unwell, please consult a doctor.",
+    "disclaimer": "This is a screening aid only, not a medical diagnosis. Please confirm with a blood test and consult a doctor.",
+    "privacy_heading": "Privacy & Data Deletion",
+    "delete_step1": "🗑️ Request Deletion of My Data",
+    "delete_confirm_check": "I understand this will permanently delete all my screening photos and reports.",
+    "delete_step2": "⚠️ Confirm Permanent Deletion"
+  }
+}
